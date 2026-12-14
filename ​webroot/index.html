@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OP12 CPU Governor Pro · Probe-0</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: rgba(22, 27, 38, 0.78);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .title { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .btn-row { display: flex; gap: 10px; }
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">OP12 CPU Governor Pro</div>
+      <div class="subtitle">阶段 2 · 实机只读探针 (Probe-0)</div>
+    </div>
+    <span class="badge">只读安全模式</span>
+  </div>
+
+  <div class="card">
+    <div class="btn-row">
+      <button id="runBtn" class="btn-primary">运行实机探针</button>
+      <button id="copyBtn" class="btn-secondary" disabled>复制完整报告</button>
+    </div>
+    <div class="status-line">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">等待运行：请点击“运行实机探针”</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <pre id="output">探针尚未运行。本步骤仅执行只读查询，不会修改任何系统或 CPU 参数。</pre>
+  </div>
+
+  <script>
+    const runBtn = document.getElementById("runBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const outputEl = document.getElementById("output");
+    let latestReport = "";
+
+    function setStatus(type, msg) {
+      statusDot.className = "dot" + (type ? " " + type : "");
+      statusText.textContent = msg;
+    }
+
+    function execShell(cmd, timeoutMs = 8000) {
+      return new Promise((resolve) => {
+        if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
+          resolve({ errno: -1, stdout: "", stderr: "未检测到 window.ksu 接口，请务必从 KernelSU 管理器内打开本界面。" });
+          return;
+        }
+        const cbName = "__ksu_probe_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            delete window[cbName];
+            resolve({ errno: -2, stdout: "", stderr: "命令执行超时 (" + timeoutMs + "ms)" });
+          }
+        }, timeoutMs);
+
+        window[cbName] = function (errno, stdout, stderr) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          delete window[cbName];
+          resolve({ errno: Number(errno), stdout: stdout || "", stderr: stderr || "" });
+        };
+
+        try {
+          const ret = window.ksu.exec(cmd, "{}", cbName);
+          if (ret && typeof ret.then === "function") {
+            ret.then((res) => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                delete window[cbName];
+                resolve({ errno: Number(res?.errno ?? 0), stdout: res?.stdout || "", stderr: res?.stderr || "" });
+              }
+            }).catch((err) => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                delete window[cbName];
+                resolve({ errno: -3, stdout: "", stderr: String(err) });
+              }
+            });
+          }
+        } catch (e) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            delete window[cbName];
+            resolve({ errno: -4, stdout: "", stderr: String(e) });
+          }
+        }
+      });
+    }
+
+    const PROBE_SCRIPT = `
+echo "=== 1. SYSTEM & ROOT ==="
+id
+getprop ro.product.model
+getprop ro.build.version.release
+getprop ro.build.display.id
+uname -r
+getenforce 2>/dev/null || echo "unknown"
+echo "ksud_path: $(command -v ksud || ls /data/adb/ksud 2>/dev/null || echo none)"
+ls -la /data/adb/modules/op12_cpu_governor 2>/dev/null || echo "module_dir_not_found"
+
+echo ""
+echo "=== 2. CPUFREQ POLICIES ==="
+for p in /sys/devices/system/cpu/cpufreq/policy*; do
+  [ -d "$p" ] || continue
+  echo "--- $p ---"
+  echo "related_cpus: $(cat $p/related_cpus 2>/dev/null)"
+  echo "governors: $(cat $p/scaling_available_governors 2>/dev/null)"
+  echo "cur_gov: $(cat $p/scaling_governor 2>/dev/null)"
+  echo "avail_freqs: $(cat $p/scaling_available_frequencies 2>/dev/null)"
+  echo "min_max_cur: $(cat $p/scaling_min_freq 2>/dev/null) / $(cat $p/scaling_max_freq 2>/dev/null) / $(cat $p/scaling_cur_freq 2>/dev/null)"
+  ls -l $p/scaling_max_freq $p/scaling_min_freq $p/scaling_governor 2>/dev/null
+  ls $p/schedutil $p/walt 2>/dev/null | head -n 20
+done
+
+echo ""
+echo "=== 3. THERMAL & DAEMONS ==="
+for z in /sys/class/thermal/thermal_zone*; do
+  t=$(cat $z/type 2>/dev/null)
+  case "$t" in
+    *cpu*|*soc*|*skin*|*batt*|*shell*)
+      echo "$z | $t | $(cat $z/temp 2>/dev/null)"
+      ;;
+  esac
+done | head -n 25
+echo "--- daemons ---"
+ps -A -o NAME 2>/dev/null | grep -E "horae|oplus|thermal|perf|game" | sort -u | head -n 30
+`;
+
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      copyBtn.disabled = true;
+      setStatus("", "正在只读探测设备环境...");
+      outputEl.textContent = "正在执行只读探针，请稍候...";
+
+      const res = await execShell(PROBE_SCRIPT, 10000);
+      if (res.errno === 0 && res.stdout.trim()) {
+        latestReport = res.stdout.trim();
+        outputEl.textContent = latestReport;
+        copyBtn.disabled = false;
+        setStatus("ok", "探测完成！请点击右侧“复制完整报告”发回给我");
+      } else {
+        latestReport = "ERRNO: " + res.errno + "\nSTDERR: " + res.stderr + "\nSTDOUT: " + res.stdout;
+        outputEl.textContent = latestReport;
+        copyBtn.disabled = false;
+        setStatus("err", "探测异常，请复制错误输出发回排查");
+      }
+      runBtn.disabled = false;
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!latestReport) return;
+      try {
+        await navigator.clipboard.writeText(latestReport);
+        setStatus("ok", "已复制到剪贴板！请直接粘贴发回聊天");
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = latestReport;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        setStatus("ok", "已复制（兼容模式）！请直接粘贴发回聊天");
+      }
+    });
+  </script>
+</body>
+</html>
