@@ -3,275 +3,789 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>OP12 CPU Governor Pro · Probe-0</title>
+  <title>OP12 CPU Governor Pro</title>
   <style>
     :root {
-      --bg: #0b0e14;
-      --card: rgba(22, 27, 38, 0.78);
-      --border: rgba(255, 255, 255, 0.08);
-      --text: #f1f5f9;
+      --bg: #070a10;
+      --surface: rgba(18, 24, 36, 0.76);
+      --surface-strong: rgba(24, 32, 48, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-2: #818cf8;
       --ok: #34d399;
       --warn: #fbbf24;
       --err: #f87171;
+      --radius: 18px;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 55%);
+      padding: 14px 14px 42px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 85% 6%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 12% 28%, rgba(129, 140, 248, 0.14), transparent 46%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
+      line-height: 1.45;
     }
-    .header {
+    .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      gap: 10px;
     }
-    .title { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
-    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .badge {
-      padding: 4px 10px;
+    .brand-title { font-size: 19px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      white-space: nowrap;
     }
+    .pill.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
+    .pill.err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.3); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
     .card {
-      background: var(--card);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      border-radius: var(--radius);
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
     }
-    .btn-row { display: flex; gap: 10px; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; color: #e2e8f0; }
+    .card-meta { font-size: 11px; color: var(--muted); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .kpi {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 15px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+    .banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      background: rgba(251, 191, 36, 0.12);
+      color: #fde68a;
+    }
+    .banner.show { display: block; }
+    .banner.err { border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.12); color: #fecaca; }
+
+    .chart-box {
+      width: 100%;
+      height: 118px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+    svg.spark { width: 100%; height: 100%; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 9px; height: 9px; border-radius: 3px; }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     button {
-      flex: 1;
       border: none;
       border-radius: 12px;
-      padding: 13px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-    button:active { transform: scale(0.97); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-    }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .status-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      padding: 11px 12px;
       font-size: 13px;
-      margin-top: 12px;
-      color: var(--muted);
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--warn);
-    }
-    .dot.ok { background: var(--ok); }
-    .dot.err { background: var(--err); }
-    pre {
-      margin: 0;
-      padding: 12px;
-      background: rgba(0, 0, 0, 0.35);
-      border-radius: 10px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
       border: 1px solid var(--border);
-      font-size: 11px;
-      line-height: 1.5;
-      color: #cbd5e1;
-      white-space: pre-wrap;
-      word-break: break-all;
-      max-height: 55vh;
-      overflow-y: auto;
+      cursor: pointer;
+      transition: transform 0.16s var(--spring), background 0.15s ease, opacity 0.15s ease;
     }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: rgba(56, 189, 248, 0.35); }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
+    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+
+    .cluster-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .cluster-name { font-size: 14px; font-weight: 700; }
+    .cluster-freq { font-size: 16px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s var(--spring);
+    }
+    .ctrl-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    select {
+      width: 100%;
+      background: rgba(9, 13, 22, 0.85);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .ctrl-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+    .ctrl-actions select { flex: 1; }
+    .ctrl-actions button { flex: 0 0 auto; padding: 9px 14px; }
+
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translate(-50%, 24px);
+      background: var(--surface-strong);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.25s var(--spring);
+      z-index: 99;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-mask.show { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .modal-desc { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; }
+    .modal-btns { display: flex; gap: 10px; }
+    .modal-btns button { flex: 1; }
   </style>
 </head>
 <body>
-  <div class="header">
+  <div class="topbar">
     <div>
-      <div class="title">OP12 CPU Governor Pro</div>
-      <div class="subtitle">阶段 2 · 实机只读探针 (Probe-0)</div>
+      <div class="brand-title">OP12 CPU Governor Pro</div>
+      <div class="brand-sub" id="deviceMeta">正在初始化硬件拓扑...</div>
     </div>
-    <span class="badge">只读安全模式</span>
+    <span class="pill" id="connPill"><span class="dot"></span><span id="connText">连接中</span></span>
+  </div>
+
+  <div id="alertBanner" class="banner"></div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">系统遥测概览</span>
+      <span class="card-meta" id="daemonMeta">哨兵监测中</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">峰值温度</div>
+        <div class="kpi-val" id="kpiTemp">-- °C</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">安全模式</div>
+        <div class="kpi-val" id="kpiSafe">--</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">GPU 当前频率</div>
+        <div class="kpi-val" id="kpiGpu">-- MHz</div>
+      </div>
+    </div>
   </div>
 
   <div class="card">
-    <div class="btn-row">
-      <button id="runBtn" class="btn-primary">运行实机探针</button>
-      <button id="copyBtn" class="btn-secondary" disabled>复制完整报告</button>
+    <div class="card-head">
+      <span class="card-title">实时多簇主频波形</span>
+      <button id="pauseBtn" style="padding:4px 10px;font-size:11px;">暂停采样</button>
     </div>
-    <div class="status-line">
-      <span id="statusDot" class="dot"></span>
-      <span id="statusText">等待运行：请点击“运行实机探针”</span>
+    <div class="chart-box">
+      <svg id="sparkSvg" class="spark" viewBox="0 0 320 118" preserveAspectRatio="none"></svg>
+    </div>
+    <div id="sparkLegend" class="legend"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">场景模式预设</span>
+      <span class="card-meta">自动备份 · 回读校验</span>
+    </div>
+    <div class="preset-grid">
+      <button data-preset="eco">极客省电</button>
+      <button data-preset="balance">日常均衡</button>
+      <button data-preset="performance" class="btn-primary">性能释放</button>
+      <button data-preset="lock_max" class="btn-warn">全核锁满</button>
+    </div>
+  </div>
+
+  <div id="clustersContainer"></div>
+
+  <div id="gpuCard" class="card" style="display:none;">
+    <div class="cluster-head">
+      <div>
+        <span class="cluster-name">Adreno GPU 引擎</span>
+        <span class="card-meta" id="gpuBusyMeta"></span>
+      </div>
+      <span class="cluster-freq" id="gpuCurFreq">-- MHz</span>
+    </div>
+    <div class="ctrl-row">
+      <div class="field">
+        <label>GPU 最小频率</label>
+        <select id="gpuMinSel"></select>
+      </div>
+      <div class="field">
+        <label>GPU 最大频率</label>
+        <select id="gpuMaxSel"></select>
+      </div>
+    </div>
+    <div class="ctrl-actions">
+      <select id="gpuGovSel"></select>
+      <button id="gpuApplyBtn" class="btn-primary">应用 GPU</button>
     </div>
   </div>
 
   <div class="card">
-    <pre id="output">探针尚未运行。本步骤仅执行只读查询，不会修改任何系统或 CPU 参数。</pre>
+    <div class="card-head">
+      <span class="card-title">安全兜底与自诊断</span>
+      <span class="card-meta">防呆保护</span>
+    </div>
+    <div class="action-grid">
+      <button id="resetBtn" class="btn-danger">恢复出厂默认</button>
+      <button id="safeModeBtn">切换安全模式</button>
+      <button id="diagBtn" style="grid-column: span 2;">复制完整诊断报告</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="modalMask" class="modal-mask">
+    <div class="modal">
+      <div class="modal-title" id="modalTitle">确认操作</div>
+      <div class="modal-desc" id="modalDesc"></div>
+      <div class="modal-btns">
+        <button id="modalCancel">取消</button>
+        <button id="modalConfirm" class="btn-danger">确认执行</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    const runBtn = document.getElementById("runBtn");
-    const copyBtn = document.getElementById("copyBtn");
-    const statusDot = document.getElementById("statusDot");
-    const statusText = document.getElementById("statusText");
-    const outputEl = document.getElementById("output");
-    let latestReport = "";
+    const MOD_CTL = "/data/adb/modules/op12_cpu_governor/bin/op12_ctl.sh";
+    const COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24"];
+    const MAX_POINTS = 32;
 
-    function setStatus(type, msg) {
-      statusDot.className = "dot" + (type ? " " + type : "");
-      statusText.textContent = msg;
+    const state = {
+      paused: false,
+      interacting: false,
+      safemode: 0,
+      initialized: false,
+      history: {},
+      expectedMax: {},
+      policyEls: {},
+      gpuInitialized: false
+    };
+
+    const Bridge = {
+      hasKsu() {
+        return typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+      },
+      exec(cmd, timeoutMs = 8000) {
+        return new Promise((resolve) => {
+          if (!this.hasKsu()) {
+            resolve({ errno: -1, stdout: "", stderr: "NO_KSU_BRIDGE" });
+            return;
+          }
+          const cb = "__op12_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+          let done = false;
+          const timer = setTimeout(() => {
+            if (!done) {
+              done = true;
+              delete window[cb];
+              resolve({ errno: -2, stdout: "", stderr: "TIMEOUT" });
+            }
+          }, timeoutMs);
+          window[cb] = (errno, stdout, stderr) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            delete window[cb];
+            resolve({ errno: Number(errno), stdout: stdout || "", stderr: stderr || "" });
+          };
+          try {
+            const ret = window.ksu.exec(cmd, "{}", cb);
+            if (ret && typeof ret.then === "function") {
+              ret.then((r) => {
+                if (!done) {
+                  done = true;
+                  clearTimeout(timer);
+                  delete window[cb];
+                  resolve({ errno: Number(r?.errno ?? 0), stdout: r?.stdout || "", stderr: r?.stderr || "" });
+                }
+              }).catch((e) => {
+                if (!done) {
+                  done = true;
+                  clearTimeout(timer);
+                  delete window[cb];
+                  resolve({ errno: -3, stdout: "", stderr: String(e) });
+                }
+              });
+            }
+          } catch (e) {
+            if (!done) {
+              done = true;
+              clearTimeout(timer);
+              delete window[cb];
+              resolve({ errno: -4, stdout: "", stderr: String(e) });
+            }
+          }
+        });
+      },
+      async ctl(args) {
+        const res = await this.exec(`chmod +x ${MOD_CTL} 2>/dev/null; sh ${MOD_CTL} ${args}`);
+        if (res.errno !== 0 && !res.stdout) {
+          throw new Error(res.stderr || "EXEC_FAILED");
+        }
+        try {
+          return JSON.parse(res.stdout.trim());
+        } catch (_) {
+          throw new Error("INVALID_JSON: " + res.stdout.slice(0, 120));
+        }
+      }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
-    function execShell(cmd, timeoutMs = 8000) {
+    function showAlert(msg, isErr = false) {
+      const el = document.getElementById("alertBanner");
+      if (!msg) {
+        el.className = "banner";
+        el.textContent = "";
+        return;
+      }
+      el.textContent = msg;
+      el.className = "banner show" + (isErr ? " err" : "");
+    }
+
+    function confirmModal(title, desc) {
       return new Promise((resolve) => {
-        if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
-          resolve({ errno: -1, stdout: "", stderr: "未检测到 window.ksu 接口，请务必从 KernelSU 管理器内打开本界面。" });
+        const mask = document.getElementById("modalMask");
+        document.getElementById("modalTitle").textContent = title;
+        document.getElementById("modalDesc").textContent = desc;
+        mask.classList.add("show");
+        const cleanup = (val) => {
+          mask.classList.remove("show");
+          document.getElementById("modalConfirm").onclick = null;
+          document.getElementById("modalCancel").onclick = null;
+          resolve(val);
+        };
+        document.getElementById("modalConfirm").onclick = () => cleanup(true);
+        document.getElementById("modalCancel").onclick = () => cleanup(false);
+      });
+    }
+
+    function fmtMhz(khz) {
+      return Math.round(Number(khz || 0) / 1000) + " MHz";
+    }
+
+    function fmtGpuMhz(hz) {
+      const n = Number(hz || 0);
+      return (n > 1000000 ? Math.round(n / 1000000) : Math.round(n / 1000)) + " MHz";
+    }
+
+    function fillSelect(sel, items, current, formatter) {
+      const frag = document.createDocumentFragment();
+      items.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = formatter ? formatter(v) : v;
+        if (String(v) === String(current)) opt.selected = true;
+        frag.appendChild(opt);
+      });
+      sel.innerHTML = "";
+      sel.appendChild(frag);
+    }
+
+    function bindInteractionLock(el) {
+      el.addEventListener("focus", () => { state.interacting = true; });
+      el.addEventListener("blur", () => { state.interacting = false; });
+      el.addEventListener("change", () => { state.interacting = false; });
+    }
+
+    function ensurePolicyCard(p, idx) {
+      if (state.policyEls[p.name]) return state.policyEls[p.name];
+      const container = document.getElementById("clustersContainer");
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const freqs = (p.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+      const govs = (p.avail_govs || "").trim().split(/\s+/).filter(Boolean);
+
+      card.innerHTML = `
+        <div class="cluster-head">
+          <div>
+            <span class="cluster-name">${p.name.toUpperCase()}</span>
+            <span class="card-meta">核心 ${p.cpus || "-"}</span>
+          </div>
+          <span class="cluster-freq" data-role="cur">-- MHz</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>
+        <div class="ctrl-row">
+          <div class="field"><label>最小频率</label><select data-role="min"></select></div>
+          <div class="field"><label>最大频率</label><select data-role="max"></select></div>
+        </div>
+        <div class="ctrl-actions">
+          <select data-role="gov"></select>
+          <button class="btn-primary" data-role="apply">应用</button>
+        </div>
+      `;
+
+      const minSel = card.querySelector('[data-role="min"]');
+      const maxSel = card.querySelector('[data-role="max"]');
+      const govSel = card.querySelector('[data-role="gov"]');
+      const applyBtn = card.querySelector('[data-role="apply"]');
+
+      fillSelect(minSel, freqs, p.min, fmtMhz);
+      fillSelect(maxSel, freqs, p.max, fmtMhz);
+      fillSelect(govSel, govs, p.gov);
+      [minSel, maxSel, govSel].forEach(bindInteractionLock);
+
+      applyBtn.addEventListener("click", async () => {
+        const minV = minSel.value;
+        const maxV = maxSel.value;
+        const govV = govSel.value;
+        if (Number(minV) > Number(maxV)) {
+          showToast("最小频率不能高于最大频率");
           return;
         }
-        const cbName = "__ksu_probe_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-        let settled = false;
-        const timer = setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            delete window[cbName];
-            resolve({ errno: -2, stdout: "", stderr: "命令执行超时 (" + timeoutMs + "ms)" });
-          }
-        }, timeoutMs);
-
-        window[cbName] = function (errno, stdout, stderr) {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          delete window[cbName];
-          resolve({ errno: Number(errno), stdout: stdout || "", stderr: stderr || "" });
-        };
-
+        applyBtn.disabled = true;
         try {
-          const ret = window.ksu.exec(cmd, "{}", cbName);
-          if (ret && typeof ret.then === "function") {
-            ret.then((res) => {
-              if (!settled) {
-                settled = true;
-                clearTimeout(timer);
-                delete window[cbName];
-                resolve({ errno: Number(res?.errno ?? 0), stdout: res?.stdout || "", stderr: res?.stderr || "" });
-              }
-            }).catch((err) => {
-              if (!settled) {
-                settled = true;
-                clearTimeout(timer);
-                delete window[cbName];
-                resolve({ errno: -3, stdout: "", stderr: String(err) });
-              }
-            });
+          const res = await Bridge.ctl(`set_cpu ${p.name} ${minV} ${maxV} ${govV}`);
+          if (res.ok) {
+            state.expectedMax[p.name] = Number(maxV);
+            showToast(`${p.name} 已应用并回读确认`);
+            await tick(true);
+          } else {
+            showToast("失败: " + (res.error || "未知错误"));
           }
         } catch (e) {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            delete window[cbName];
-            resolve({ errno: -4, stdout: "", stderr: String(e) });
-          }
+          showToast("执行异常: " + e.message);
+        } finally {
+          applyBtn.disabled = false;
+        }
+      });
+
+      container.appendChild(card);
+      const refs = {
+        curEl: card.querySelector('[data-role="cur"]'),
+        barEl: card.querySelector('[data-role="bar"]'),
+        minSel, maxSel, govSel,
+        color: COLORS[idx % COLORS.length]
+      };
+      state.policyEls[p.name] = refs;
+      state.history[p.name] = [];
+      return refs;
+    }
+
+    function updateSparkline(policies) {
+      const svg = document.getElementById("sparkSvg");
+      const legend = document.getElementById("sparkLegend");
+      if (!svg.childElementCount) {
+        policies.forEach((p, idx) => {
+          const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          poly.setAttribute("fill", "none");
+          poly.setAttribute("stroke", COLORS[idx % COLORS.length]);
+          poly.setAttribute("stroke-width", "2.2");
+          poly.setAttribute("stroke-linejoin", "round");
+          poly.setAttribute("data-policy", p.name);
+          svg.appendChild(poly);
+
+          const item = document.createElement("span");
+          item.className = "legend-item";
+          item.innerHTML = `<span class="swatch" style="background:${COLORS[idx % COLORS.length]}"></span>${p.name}`;
+          legend.appendChild(item);
+        });
+      }
+
+      policies.forEach((p) => {
+        const arr = state.history[p.name] || (state.history[p.name] = []);
+        const hwMax = Math.max(Number(p.hw_max || p.max || 1), 1);
+        const ratio = Math.min(1, Math.max(0, Number(p.cur || 0) / hwMax));
+        arr.push(ratio);
+        if (arr.length > MAX_POINTS) arr.shift();
+
+        const poly = svg.querySelector(`[data-policy="${p.name}"]`);
+        if (poly && arr.length > 1) {
+          const pts = arr.map((r, i) => {
+            const x = (i / (MAX_POINTS - 1)) * 320;
+            const y = 110 - r * 98;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          }).join(" ");
+          poly.setAttribute("points", pts);
         }
       });
     }
 
-    const PROBE_SCRIPT = `
-echo "=== 1. SYSTEM & ROOT ==="
-id
-getprop ro.product.model
-getprop ro.build.version.release
-getprop ro.build.display.id
-uname -r
-getenforce 2>/dev/null || echo "unknown"
-echo "ksud_path: $(command -v ksud || ls /data/adb/ksud 2>/dev/null || echo none)"
-ls -la /data/adb/modules/op12_cpu_governor 2>/dev/null || echo "module_dir_not_found"
+    function renderSnapshot(snap) {
+      state.safemode = Number(snap.safemode || 0);
+      const dev = snap.device || {};
+      document.getElementById("deviceMeta").textContent =
+        `${dev.model || "OnePlus 12"} · Android ${dev.android || "-"} · ${dev.selinux || "-"}`;
 
-echo ""
-echo "=== 2. CPUFREQ POLICIES ==="
-for p in /sys/devices/system/cpu/cpufreq/policy*; do
-  [ -d "$p" ] || continue
-  echo "--- $p ---"
-  echo "related_cpus: $(cat $p/related_cpus 2>/dev/null)"
-  echo "governors: $(cat $p/scaling_available_governors 2>/dev/null)"
-  echo "cur_gov: $(cat $p/scaling_governor 2>/dev/null)"
-  echo "avail_freqs: $(cat $p/scaling_available_frequencies 2>/dev/null)"
-  echo "min_max_cur: $(cat $p/scaling_min_freq 2>/dev/null) / $(cat $p/scaling_max_freq 2>/dev/null) / $(cat $p/scaling_cur_freq 2>/dev/null)"
-  ls -l $p/scaling_max_freq $p/scaling_min_freq $p/scaling_governor 2>/dev/null
-  ls $p/schedutil $p/walt 2>/dev/null | head -n 20
-done
+      const pill = document.getElementById("connPill");
+      const connText = document.getElementById("connText");
+      if (state.safemode) {
+        pill.className = "pill warn";
+        connText.textContent = "已连接内核";
+      }
 
-echo ""
-echo "=== 3. THERMAL & DAEMONS ==="
-for z in /sys/class/thermal/thermal_zone*; do
-  t=$(cat $z/type 2>/dev/null)
-  case "$t" in
-    *cpu*|*soc*|*skin*|*batt*|*shell*)
-      echo "$z | $t | $(cat $z/temp 2>/dev/null)"
-      ;;
-  esac
-done | head -n 25
-echo "--- daemons ---"
-ps -A -o NAME 2>/dev/null | grep -E "horae|oplus|thermal|perf|game" | sort -u | head -n 30
-`;
+      const maxTemp = (snap.thermals || []).reduce((acc, t) => {
+        const c = t.temp > 1000 ? t.temp / 1000 : t.temp;
+        return Math.max(acc, c);
+      }, 0);
+      document.getElementById("kpiTemp").textContent = maxTemp ? maxTemp.toFixed(1) + " °C" : "-- °C";
+      document.getElementById("kpiSafe").textContent = state.safemode ? "已开启" : "正常";
+      document.getElementById("daemonMeta").textContent = dev.daemons ? `监测到系统守护: ${dev.daemons}` : "无显著冲突守护";
 
-    runBtn.addEventListener("click", async () => {
-      runBtn.disabled = true;
-      copyBtn.disabled = true;
-      setStatus("", "正在只读探测设备环境...");
-      outputEl.textContent = "正在执行只读探针，请稍候...";
+      let overrideDetected = false;
+      (snap.policies || []).forEach((p, idx) => {
+        const refs = ensurePolicyCard(p, idx);
+        refs.curEl.textContent = fmtMhz(p.cur);
+        const pct = Math.min(100, Math.round((Number(p.cur || 0) / Math.max(Number(p.hw_max || 1), 1)) * 100));
+        refs.barEl.style.width = pct + "%";
 
-      const res = await execShell(PROBE_SCRIPT, 10000);
-      if (res.errno === 0 && res.stdout.trim()) {
-        latestReport = res.stdout.trim();
-        outputEl.textContent = latestReport;
-        copyBtn.disabled = false;
-        setStatus("ok", "探测完成！请点击右侧“复制完整报告”发回给我");
+        if (!state.interacting) {
+          if (refs.minSel.value !== String(p.min)) refs.minSel.value = String(p.min);
+          if (refs.maxSel.value !== String(p.max)) refs.maxSel.value = String(p.max);
+          if (refs.govSel.value !== String(p.gov)) refs.govSel.value = String(p.gov);
+        }
+
+        if (state.expectedMax[p.name] && Number(p.max) !== state.expectedMax[p.name]) {
+          overrideDetected = true;
+        }
+      });
+
+      if (overrideDetected) {
+        showAlert("ColorOS 系统守护进程覆写了部分频率上限（属于正常温控/系统策略介入），建议配合游戏助手或场景预设使用。");
       } else {
-        latestReport = "ERRNO: " + res.errno + "\nSTDERR: " + res.stderr + "\nSTDOUT: " + res.stdout;
-        outputEl.textContent = latestReport;
-        copyBtn.disabled = false;
-        setStatus("err", "探测异常，请复制错误输出发回排查");
+        showAlert("");
       }
-      runBtn.disabled = false;
+
+      updateSparkline(snap.policies || []);
+
+      if (snap.gpu && snap.gpu.supported) {
+        document.getElementById("gpuCard").style.display = "block";
+        document.getElementById("kpiGpu").textContent = fmtGpuMhz(snap.gpu.cur);
+        document.getElementById("gpuCurFreq").textContent = fmtGpuMhz(snap.gpu.cur);
+        if (!state.gpuInitialized) {
+          const gFreqs = (snap.gpu.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+          const gGovs = (snap.gpu.avail_govs || "").trim().split(/\s+/).filter(Boolean);
+          const gMin = document.getElementById("gpuMinSel");
+          const gMax = document.getElementById("gpuMaxSel");
+          const gGov = document.getElementById("gpuGovSel");
+          fillSelect(gMin, gFreqs, snap.gpu.min, fmtGpuMhz);
+          fillSelect(gMax, gFreqs, snap.gpu.max, fmtGpuMhz);
+          fillSelect(gGov, gGovs, snap.gpu.gov);
+          [gMin, gMax, gGov].forEach(bindInteractionLock);
+          state.gpuInitialized = true;
+        }
+      }
+    }
+
+    async function tick(force = false) {
+      if ((state.paused || state.interacting || document.hidden) && !force) return;
+      try {
+        const snap = await Bridge.ctl("snapshot");
+        if (snap && snap.ok) renderSnapshot(snap);
+      } catch (e) {
+        document.getElementById("connPill").className = "pill err";
+        document.getElementById("connText").textContent = "桥接未就绪";
+        showAlert("无法读取内核节点：请确认模块已在 KernelSU 管理器内启用，并从管理器入口打开 WebUI。(" + e.message + ")", true);
+      }
+    }
+
+    document.getElementById("pauseBtn").addEventListener("click", (e) => {
+      state.paused = !state.paused;
+      e.target.textContent = state.paused ? "恢复采样" : "暂停采样";
     });
 
-    copyBtn.addEventListener("click", async () => {
-      if (!latestReport) return;
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const mode = btn.getAttribute("data-preset");
+        if (mode === "lock_max") {
+          const ok = await confirmModal("确认开启全核锁满？", "该模式会把所有 CPU 簇锁定在出厂最高频，可能导致明显发热与高耗电。确定继续吗？");
+          if (!ok) return;
+        }
+        btn.disabled = true;
+        try {
+          const res = await Bridge.ctl(`preset ${mode}`);
+          if (res.ok) {
+            state.expectedMax = {};
+            showToast("预设模式已生效");
+            await tick(true);
+          } else {
+            showToast("预设失败: " + (res.error || ""));
+          }
+        } catch (e) {
+          showToast("执行异常: " + e.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.getElementById("gpuApplyBtn").addEventListener("click", async () => {
+      const minV = document.getElementById("gpuMinSel").value;
+      const maxV = document.getElementById("gpuMaxSel").value;
+      const govV = document.getElementById("gpuGovSel").value;
+      if (Number(minV) > Number(maxV)) {
+        showToast("GPU 最小频率不能高于最大频率");
+        return;
+      }
       try {
-        await navigator.clipboard.writeText(latestReport);
-        setStatus("ok", "已复制到剪贴板！请直接粘贴发回聊天");
-      } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = latestReport;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        setStatus("ok", "已复制（兼容模式）！请直接粘贴发回聊天");
+        const res = await Bridge.ctl(`set_gpu ${minV} ${maxV} ${govV}`);
+        if (res.ok) {
+          showToast("GPU 参数已应用");
+          await tick(true);
+        } else {
+          showToast("失败: " + (res.error || ""));
+        }
+      } catch (e) {
+        showToast("异常: " + e.message);
       }
     });
+
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      const ok = await confirmModal("恢复原厂默认设置？", "将把所有 CPU 与 GPU 频率和调度器还原为安装前备份的初始状态，不会影响系统其他数据。");
+      if (!ok) return;
+      try {
+        const res = await Bridge.ctl("reset");
+        if (res.ok) {
+          state.expectedMax = {};
+          showToast("已恢复出厂默认设置");
+          await tick(true);
+        } else {
+          showToast("还原失败: " + (res.error || ""));
+        }
+      } catch (e) {
+        showToast("异常: " + e.message);
+      }
+    });
+
+    document.getElementById("safeModeBtn").addEventListener("click", async () => {
+      const next = state.safemode ? "off" : "on";
+      if (next === "on") {
+        const ok = await confirmModal("开启安全模式？", "开启后会立即还原所有原厂频率，并锁定全部调频写入功能直到你手动关闭。");
+        if (!ok) return;
+      }
+      try {
+        const res = await Bridge.ctl(`safemode ${next}`);
+        if (res.ok) {
+          showToast(next === "on" ? "安全模式已开启" : "安全模式已关闭");
+          await tick(true);
+        }
+      } catch (e) {
+        showToast("异常: " + e.message);
+      }
+    });
+
+    document.getElementById("diagBtn").addEventListener("click", async () => {
+      try {
+        const res = await Bridge.exec(`sh ${MOD_CTL} diag`);
+        const text = res.stdout || res.stderr || "无输出";
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("诊断报告已复制到剪贴板");
+        } catch (_) {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("诊断报告已复制（兼容模式）");
+        }
+      } catch (e) {
+        showToast("导出失败: " + e.message);
+      }
+    });
+
+    tick(true);
+    setInterval(() => tick(false), 1200);
   </script>
 </body>
 </html>
