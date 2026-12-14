@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# OP12 CPU Governor Pro - Flagship Core Engine v2.0
-# Ultra-fast telemetry (<15ms fast_tick), /proc/stat per-core load, battery wattage, uclamp & walt tuning
+# OP12 CPU Governor Pro - Flagship Core Engine v3.0
+# SM8650 / ColorOS 17: Ultra-fast <15ms telemetry, 3-channel GPU pwrlevel, UAG/WALT/Schedutil, OPLUS battery/SOH, I/O & Uclamp
 
 SYS_ROOT="${SYS_ROOT:-/sys}"
 PROC_ROOT="${PROC_ROOT:-/proc}"
@@ -82,6 +82,21 @@ write_sysfs_checked() {
   return 0
 }
 
+# Map target GPU Hz to KGSL pwrlevel (0 = highest freq in descending table)
+hz_to_pwrlevel() {
+  target_hz="$1"
+  avail_desc="$(printf '%s\n' $2 | sort -rn)"
+  idx=0
+  for f in $avail_desc; do
+    if [ "$f" = "$target_hz" ]; then
+      printf '%d' "$idx"
+      return 0
+    fi
+    idx=$((idx + 1))
+  done
+  return 1
+}
+
 cmd_backup() {
   force="${1:-0}"
   if [ -f "$BACKUP_FILE" ] && [ "$force" != "force" ]; then
@@ -104,8 +119,14 @@ cmd_backup() {
       "$(read_val "$gdir/max_freq")" \
       "$(read_val "$gdir/governor")" >> "$tmp"
   fi
+  kgsl="$SYS_ROOT/class/kgsl/kgsl-3d0"
+  [ -r "$kgsl/min_pwrlevel" ] && printf 'gpu_min_pwr=%s\n' "$(read_val "$kgsl/min_pwrlevel")" >> "$tmp"
+  [ -r "$kgsl/max_pwrlevel" ] && printf 'gpu_max_pwr=%s\n' "$(read_val "$kgsl/max_pwrlevel")" >> "$tmp"
   if [ -r "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ]; then
     printf 'uclamp_top_min=%s\n' "$(read_val "$CPUCTL_ROOT/top-app/cpu.uclamp.min")" >> "$tmp"
+  fi
+  if [ -r "$SYS_ROOT/block/sda/queue/read_ahead_kb" ]; then
+    printf 'sda_ra=%s\n' "$(read_val "$SYS_ROOT/block/sda/queue/read_ahead_kb")" >> "$tmp"
   fi
   mv "$tmp" "$BACKUP_FILE"
   log_msg "INFO" "Stock backup saved"
@@ -129,9 +150,18 @@ cmd_init() {
   uclamp_min=""
   [ -r "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ] && uclamp_min="$(read_val "$CPUCTL_ROOT/top-app/cpu.uclamp.min")"
 
-  printf '{"ok":true,"safemode":%d,"uclamp_min":"%s","device":{"model":"%s","android":"%s","kernel":"%s","selinux":"%s","daemons":"%s"},"policies":[' \
+  batt_soh="$(read_val "$SYS_ROOT/class/oplus_chg/battery/battery_soh")"
+  batt_fcc="$(read_val "$SYS_ROOT/class/oplus_chg/battery/battery_fcc")"
+  io_sched="$(read_val "$SYS_ROOT/block/sda/queue/scheduler")"
+  io_ra="$(read_val "$SYS_ROOT/block/sda/queue/read_ahead_kb")"
+
+  printf '{"ok":true,"safemode":%d,"uclamp_min":"%s","batt_soh":"%s","batt_fcc":"%s","io_sched":"%s","io_ra":"%s","device":{"model":"%s","android":"%s","kernel":"%s","selinux":"%s","daemons":"%s"},"policies":[' \
     "$safemode" \
     "$(json_escape "$uclamp_min")" \
+    "$(json_escape "$batt_soh")" \
+    "$(json_escape "$batt_fcc")" \
+    "$(json_escape "$io_sched")" \
+    "$(json_escape "$io_ra")" \
     "$(json_escape "$model")" \
     "$(json_escape "$android_ver")" \
     "$(json_escape "$kernel_ver")" \
@@ -145,8 +175,12 @@ cmd_init() {
     [ "$first_p" -eq 0 ] && printf ','
     first_p=0
     rlimit=""
-    [ -r "$p/schedutil/rate_limit_us" ] && rlimit="$(read_val "$p/schedutil/rate_limit_us")"
-    [ -z "$rlimit" ] && [ -r "$p/walt/down_rate_limit_us" ] && rlimit="$(read_val "$p/walt/down_rate_limit_us")"
+    for rl_node in "$p/uag/down_rate_limit_us" "$p/uag/rate_limit_us" "$p/uag/up_rate_limit_us" "$p/walt/down_rate_limit_us" "$p/walt/up_rate_limit_us" "$p/schedutil/rate_limit_us" "$p/schedutil/down_rate_limit_us"; do
+      if [ -r "$rl_node" ]; then
+        rlimit="$(read_val "$rl_node")"
+        [ -n "$rlimit" ] && break
+      fi
+    done
 
     printf '{"name":"%s","cpus":"%s","gov":"%s","avail_govs":"%s","min":%s,"max":%s,"cur":%s,"hw_min":%s,"hw_max":%s,"avail_freqs":"%s","rate_limit_us":"%s"}' \
       "$(json_escape "$pname")" \
@@ -165,14 +199,16 @@ cmd_init() {
 
   gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
   if [ -d "$gdir" ]; then
-    printf '"gpu":{"supported":true,"min":%s,"max":%s,"cur":%s,"gov":"%s","avail_freqs":"%s","avail_govs":"%s","busy":"%s"}' \
+    printf '"gpu":{"supported":true,"min":%s,"max":%s,"cur":%s,"gov":"%s","avail_freqs":"%s","avail_govs":"%s","busy":"%s","min_pwr":"%s","max_pwr":"%s"}' \
       "$(read_val "$gdir/min_freq")" \
       "$(read_val "$gdir/max_freq")" \
       "$(read_val "$gdir/cur_freq")" \
       "$(json_escape "$(read_val "$gdir/governor")")" \
       "$(json_escape "$(read_val "$gdir/available_frequencies")")" \
       "$(json_escape "$(read_val "$gdir/available_governors")")" \
-      "$(json_escape "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/gpubusy")")"
+      "$(json_escape "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/gpubusy")")" \
+      "$(json_escape "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/min_pwrlevel")")" \
+      "$(json_escape "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/max_pwrlevel")")"
   else
     printf '"gpu":{"supported":false}'
   fi
@@ -217,21 +253,31 @@ cmd_fast_tick() {
     done < "$PROC_ROOT/stat"
   fi
 
-  curr_ua="$(read_val "$SYS_ROOT/class/power_supply/battery/current_now")"
-  volt_uv="$(read_val "$SYS_ROOT/class/power_supply/battery/voltage_now")"
-  is_int "$curr_ua" || curr_ua=0
-  is_int "$volt_uv" || volt_uv=0
+  curr_raw="$(read_val "$SYS_ROOT/class/power_supply/battery/current_now")"
+  volt_raw="$(read_val "$SYS_ROOT/class/power_supply/battery/voltage_now")"
+  batt_cap="$(read_val "$SYS_ROOT/class/power_supply/battery/capacity")"
+  batt_stat="$(read_val "$SYS_ROOT/class/power_supply/battery/status")"
+  is_int "$curr_raw" || curr_raw=0
+  is_int "$volt_raw" || volt_raw=0
+  is_uint "$batt_cap" || batt_cap=0
 
   cpu_max_t=0
+  gpu_max_t=0
   batt_t=0
   for z in "$SYS_ROOT"/class/thermal/thermal_zone*; do
     [ -r "$z/type" ] || continue
     ttype="$(read_val "$z/type")"
     case "$ttype" in
-      *cpu*|*soc*)
+      *cpu*|*cpuss*|*cluster*|*soc*)
         tval="$(read_val "$z/temp")"
         if is_uint "$tval" && [ "$tval" -gt "$cpu_max_t" ] && [ "$tval" -lt 130000 ]; then
           cpu_max_t="$tval"
+        fi
+        ;;
+      *gpu*|*kgsl*)
+        tval="$(read_val "$z/temp")"
+        if is_uint "$tval" && [ "$tval" -gt "$gpu_max_t" ] && [ "$tval" -lt 130000 ]; then
+          gpu_max_t="$tval"
         fi
         ;;
       *batt*|*shell*)
@@ -243,8 +289,8 @@ cmd_fast_tick() {
     esac
   done
 
-  printf '{"ok":true,"safemode":%d,"load":"%s","mem_pct":%d,"cpu_temp":%d,"batt_temp":%d,"curr_ua":%s,"volt_uv":%s,"stat":"%s","policies":[' \
-    "$safemode" "$load1" "$mem_pct" "$cpu_max_t" "$batt_t" "$curr_ua" "$volt_uv" "${stat_str%,}"
+  printf '{"ok":true,"safemode":%d,"load":"%s","mem_pct":%d,"cpu_temp":%d,"gpu_temp":%d,"batt_temp":%d,"curr_ua":%s,"volt_uv":%s,"batt_cap":%s,"batt_stat":"%s","stat":"%s","policies":[' \
+    "$safemode" "$load1" "$mem_pct" "$cpu_max_t" "$gpu_max_t" "$batt_t" "$curr_raw" "$volt_raw" "$batt_cap" "$(json_escape "$batt_stat")" "${stat_str%,}"
 
   first_p=1
   for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
@@ -312,7 +358,8 @@ apply_cpu_policy() {
 cmd_set_gpu() {
   min_f="$1"; max_f="$2"; gov="$3"
   [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
-  gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
+  kgsl="$SYS_ROOT/class/kgsl/kgsl-3d0"
+  gdir="$kgsl/devfreq"
   [ -d "$gdir" ] || { printf '{"ok":false,"error":"GPU devfreq missing"}\n'; return 1; }
   is_uint "$min_f" && is_uint "$max_f" || { printf '{"ok":false,"error":"Invalid GPU freq"}\n'; return 1; }
   [ "$min_f" -le "$max_f" ] || { printf '{"ok":false,"error":"GPU min > max"}\n'; return 1; }
@@ -331,6 +378,23 @@ cmd_set_gpu() {
     write_sysfs_checked "$gdir/min_freq" "$min_f" || { printf '{"ok":false,"error":"GPU min failed"}\n'; return 1; }
     write_sysfs_checked "$gdir/max_freq" "$max_f" || { printf '{"ok":false,"error":"GPU max failed"}\n'; return 1; }
   fi
+
+  # 3-channel SM8650 pwrlevel + kernel gpu clock sync
+  if [ -n "$afreqs" ]; then
+    p_min="$(hz_to_pwrlevel "$min_f" "$afreqs" || true)"
+    p_max="$(hz_to_pwrlevel "$max_f" "$afreqs" || true)"
+    if [ -n "$p_max" ] && [ -w "$kgsl/max_pwrlevel" ]; then
+      printf '%s' "$p_max" > "$kgsl/max_pwrlevel" 2>/dev/null || true
+    fi
+    if [ -n "$p_min" ] && [ -w "$kgsl/min_pwrlevel" ]; then
+      printf '%s' "$p_min" > "$kgsl/min_pwrlevel" 2>/dev/null || true
+    fi
+  fi
+  min_mhz=$((min_f / 1000000))
+  max_mhz=$((max_f / 1000000))
+  [ -w "$SYS_ROOT/kernel/gpu/gpu_min_clock" ] && printf '%s' "$min_mhz" > "$SYS_ROOT/kernel/gpu/gpu_min_clock" 2>/dev/null || true
+  [ -w "$SYS_ROOT/kernel/gpu/gpu_max_clock" ] && printf '%s' "$max_mhz" > "$SYS_ROOT/kernel/gpu/gpu_max_clock" 2>/dev/null || true
+
   if [ -n "$gov" ]; then
     agovs="$(read_val "$gdir/available_governors")"
     in_list "$gov" "$agovs" || { printf '{"ok":false,"error":"GPU gov unsupported"}\n'; return 1; }
@@ -349,12 +413,11 @@ cmd_set_ratelimit() {
   applied=0
   for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
     [ -d "$p" ] || continue
-    if [ -w "$p/schedutil/rate_limit_us" ]; then
-      printf '%s' "$val" > "$p/schedutil/rate_limit_us" 2>/dev/null && applied=$((applied+1))
-    fi
-    if [ -w "$p/walt/down_rate_limit_us" ]; then
-      printf '%s' "$val" > "$p/walt/down_rate_limit_us" 2>/dev/null && applied=$((applied+1))
-    fi
+    for rl_node in "$p/uag/down_rate_limit_us" "$p/uag/up_rate_limit_us" "$p/uag/rate_limit_us" "$p/walt/down_rate_limit_us" "$p/walt/up_rate_limit_us" "$p/schedutil/rate_limit_us" "$p/schedutil/down_rate_limit_us" "$p/schedutil/up_rate_limit_us"; do
+      if [ -w "$rl_node" ]; then
+        printf '%s' "$val" > "$rl_node" 2>/dev/null && applied=$((applied+1))
+      fi
+    done
   done
   log_msg "INFO" "rate_limit_us=$val (nodes=$applied)"
   printf '{"ok":true,"val":%s,"nodes":%d}\n' "$val" "$applied"
@@ -372,6 +435,20 @@ cmd_set_uclamp() {
   printf '%s' "$val" > "$node" 2>/dev/null || { printf '{"ok":false,"error":"uclamp write denied"}\n'; return 1; }
   log_msg "INFO" "top-app uclamp.min=$val"
   printf '{"ok":true,"val":%s}\n' "$val"
+}
+
+cmd_set_io() {
+  ra="$1"
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
+  is_uint "$ra" && [ "$ra" -ge 128 ] && [ "$ra" -le 2048 ] || {
+    printf '{"ok":false,"error":"read_ahead_kb must be 128..2048"}\n'; return 1;
+  }
+  node="$SYS_ROOT/block/sda/queue/read_ahead_kb"
+  [ -w "$node" ] || { printf '{"ok":false,"error":"I/O read_ahead not writable"}\n'; return 1; }
+  cmd_backup
+  printf '%s' "$ra" > "$node" 2>/dev/null || { printf '{"ok":false,"error":"I/O write failed"}\n'; return 1; }
+  log_msg "INFO" "sda read_ahead_kb=$ra"
+  printf '{"ok":true,"ra":%s}\n' "$ra"
 }
 
 pick_freq_by_pct() {
@@ -404,7 +481,7 @@ cmd_preset() {
     f_max="$(pick_freq_by_pct "$sorted" 100)"
     def_gov="schedutil"
     in_list "walt" "$agovs" && def_gov="walt"
-    in_list "schedutil" "$agovs" && def_gov="schedutil"
+    in_list "uag" "$agovs" && def_gov="uag"
 
     case "$mode" in
       eco) apply_cpu_policy "$pname" "$f_min" "$f_eco" "$def_gov" >/dev/null || return 1 ;;
@@ -442,6 +519,9 @@ cmd_reset() {
   if [ -n "${uclamp_top_min:-}" ] && [ -w "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ]; then
     printf '%s' "$uclamp_top_min" > "$CPUCTL_ROOT/top-app/cpu.uclamp.min" 2>/dev/null || true
   fi
+  if [ -n "${sda_ra:-}" ] && [ -w "$SYS_ROOT/block/sda/queue/read_ahead_kb" ]; then
+    printf '%s' "$sda_ra" > "$SYS_ROOT/block/sda/queue/read_ahead_kb" 2>/dev/null || true
+  fi
   log_msg "INFO" "Restored stock values"
   printf '{"ok":true,"restored":true}\n'
 }
@@ -464,7 +544,7 @@ cmd_logs() {
 }
 
 cmd_diag() {
-  printf '=== OP12 CPU GOVERNOR PRO v2.0 DIAGNOSTIC ===\n'
+  printf '=== OP12 CPU GOVERNOR PRO v3.0 DIAGNOSTIC ===\n'
   cmd_init
   cmd_fast_tick
   printf '\nLogs:\n'
@@ -480,6 +560,7 @@ case "${1:-}" in
   set_gpu) cmd_set_gpu "$2" "$3" "$4" ;;
   set_ratelimit) cmd_set_ratelimit "$2" ;;
   set_uclamp) cmd_set_uclamp "$2" ;;
+  set_io) cmd_set_io "$2" ;;
   preset) cmd_preset "$2" ;;
   reset) cmd_reset ;;
   safemode) cmd_safemode "$2" ;;
