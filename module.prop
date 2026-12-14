@@ -1,0 +1,6 @@
+id=op12_cpu_governor
+name=OP12 CPU Governor Pro
+version=v0.1.0-probe
+versionCode=1
+author=OP12-Lab
+description=一加12 ColorOS 17 实时CPU监测与智能调频控制模块（探针与基建阶段）
