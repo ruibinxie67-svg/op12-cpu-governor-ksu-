@@ -6,19 +6,20 @@
   <title>OP12 CPU Governor Pro</title>
   <style>
     :root {
-      --bg: #06090f;
-      --card: linear-gradient(180deg, rgba(26, 34, 50, 0.94) 0%, rgba(14, 19, 29, 0.98) 100%);
-      --card-solid: #111723;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-hi: rgba(255, 255, 255, 0.16);
+      --bg: #03060c;
+      --glass: linear-gradient(155deg, rgba(255, 255, 255, 0.082) 0%, rgba(255, 255, 255, 0.024) 52%, rgba(255, 255, 255, 0.045) 100%);
+      --glass-sub: rgba(255, 255, 255, 0.036);
+      --solid: #0f1624;
+      --rim: rgba(255, 255, 255, 0.13);
+      --rim-top: rgba(255, 255, 255, 0.28);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --purple: #a78bfa;
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --err: #f87171;
-      --r: 18px;
+      --cyan: #38bdf8;
+      --violet: #a78bfa;
+      --mint: #34d399;
+      --amber: #fbbf24;
+      --rose: #f87171;
+      --r: 22px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,23 +30,50 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: contain;
     }
     body {
-      padding: 14px 14px 92px;
-      background-image:
-        radial-gradient(circle at 90% 0%, rgba(56, 189, 248, 0.13), transparent 38%),
-        radial-gradient(circle at 8% 22%, rgba(167, 139, 250, 0.10), transparent 42%);
+      padding: 76px 14px 96px;
       min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
     }
+    /* Pure fixed ambient light field behind liquid glass */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 88% 8%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
+        radial-gradient(circle at 12% 28%, rgba(167, 139, 250, 0.14) 0%, transparent 44%),
+        radial-gradient(circle at 75% 82%, rgba(52, 211, 153, 0.09) 0%, transparent 46%),
+        #03060c;
+      transform: translateZ(0);
+    }
+
+    /* Fixed Liquid Glass Topbar (Real Blur) */
     .topbar {
+      position: fixed;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      z-index: 60;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 20px;
+      background: rgba(12, 18, 30, 0.62);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 30px rgba(0, 0, 0, 0.45);
+      transform: translateZ(0);
     }
-    .brand-title { font-size: 19px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
-    .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
+    .brand-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -54,24 +82,30 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: rgba(52, 211, 153, 0.14);
-      color: var(--ok);
-      border: 1px solid rgba(52, 211, 153, 0.3);
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--mint);
+      border: 1px solid rgba(52, 211, 153, 0.35);
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .pill.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
-    .pill.err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.3); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .pill.warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .pill.err { background: rgba(248, 113, 113, 0.15); color: var(--rose); border-color: rgba(248, 113, 113, 0.35); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 
+    /* 120fps Liquid Glass Scrolling Cards (Specular Refraction, Zero Scroll Jank) */
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 22px rgba(0, 0, 0, 0.35);
+      background: var(--glass);
+      border: 1px solid var(--rim);
+      box-shadow:
+        inset 0 1px 0 var(--rim-top),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 12px 28px rgba(0, 0, 0, 0.42);
       border-radius: var(--r);
       padding: 14px;
       margin-bottom: 12px;
       contain: layout style paint;
+      position: relative;
+      overflow: hidden;
     }
     .card-head {
       display: flex;
@@ -80,26 +114,54 @@
       gap: 8px;
       margin-bottom: 11px;
     }
-    .card-title { font-size: 14px; font-weight: 700; color: #e2e8f0; white-space: nowrap; flex-shrink: 0; }
+    .card-title { font-size: 14px; font-weight: 700; color: #f1f5f9; white-space: nowrap; flex-shrink: 0; }
     .card-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    /* SVG Ring KPI Tiles */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
     .kpi {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 13px;
-      padding: 10px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--glass-sub);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 10px;
     }
-    .kpi-label { font-size: 11px; color: var(--muted); }
-    .kpi-val { font-size: 18px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 10px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .ring-wrap { position: relative; width: 42px; height: 42px; flex-shrink: 0; }
+    .ring-svg { width: 42px; height: 42px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 4; }
+    .ring-fg {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 106.8;
+      stroke-dashoffset: 106.8;
+      transition: stroke-dashoffset 0.35s var(--ease), stroke 0.25s ease;
+    }
+    .ring-txt {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-info { min-width: 0; flex: 1; }
+    .kpi-label { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+    .kpi-val { font-size: 16px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kpi-sub { font-size: 10px; color: var(--muted); margin-top: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .canvas-wrap {
       width: 100%;
-      height: 150px;
-      background: rgba(4, 7, 13, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 13px;
+      height: 156px;
+      background: rgba(3, 6, 12, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+      border-radius: 14px;
       overflow: hidden;
     }
     canvas { width: 100%; height: 100%; display: block; }
@@ -108,22 +170,23 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: var(--text);
     }
-    .leg-btn.off { opacity: 0.38; }
+    .leg-btn.off { opacity: 0.35; }
     .swatch { width: 8px; height: 8px; border-radius: 3px; }
 
     .core-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .core-box {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 11px;
+      background: var(--glass-sub);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
       padding: 8px;
     }
     .core-top { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 5px; }
@@ -132,7 +195,7 @@
       width: 100%;
       height: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.09);
       overflow: hidden;
     }
     .bar-fill {
@@ -141,7 +204,7 @@
       border-radius: 999px;
       transform-origin: left center;
       transform: scaleX(0);
-      transition: transform 0.28s var(--ease);
+      transition: transform 0.25s var(--ease);
       will-change: transform;
     }
 
@@ -149,58 +212,61 @@
     .preset-card {
       text-align: left;
       padding: 12px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: var(--glass-sub);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
       color: var(--text);
     }
     .preset-card.active {
-      background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(37, 99, 235, 0.18));
+      border-color: rgba(56, 189, 248, 0.55);
     }
     .preset-name { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
     .preset-desc { font-size: 11px; color: var(--muted); }
 
     button {
-      border: 1px solid var(--border);
-      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
       padding: 9px 12px;
       font-size: 12px;
       font-weight: 700;
       color: var(--text);
       background: rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       cursor: pointer;
-      transition: transform 0.12s var(--ease), opacity 0.15s ease;
+      transition: transform 0.12s var(--ease), opacity 0.15s ease, background 0.18s ease;
     }
     button:active { transform: scale(0.96); }
     button:disabled { opacity: 0.45; }
-    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: rgba(56, 189, 248, 0.4); }
-    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
-    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
+    .btn-primary { background: linear-gradient(135deg, rgba(2, 132, 199, 0.85), rgba(37, 99, 235, 0.88)); border-color: rgba(56, 189, 248, 0.55); }
+    .btn-dirty { background: linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(217, 119, 6, 0.9)); border-color: rgba(251, 191, 36, 0.75); color: #fff; }
+    .btn-warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
 
     .cluster-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-    .cluster-freq { font-size: 17px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .cluster-freq { font-size: 17px; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
     .slider-row { margin: 10px 0; }
     .slider-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
     .slider-val { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
     .range-wrap { display: flex; align-items: center; gap: 8px; }
-    .step-btn { padding: 4px 10px; font-size: 13px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); }
+    .step-btn { padding: 4px 11px; font-size: 13px; border-radius: 9px; background: rgba(255, 255, 255, 0.09); }
     input[type="range"] {
       flex: 1;
       -webkit-appearance: none;
       height: 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.15);
       outline: none;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 18px;
-      height: 18px;
+      width: 19px;
+      height: 19px;
       border-radius: 50%;
-      background: #38bdf8;
+      background: linear-gradient(180deg, #7dd3fc, #0284c7);
       border: 2px solid #fff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.55);
     }
 
     .gov-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
@@ -210,40 +276,40 @@
       font-size: 11px;
       font-weight: 600;
       background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.11);
       color: var(--muted);
     }
     .gov-pill.active {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: var(--accent);
-      color: var(--text);
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--cyan);
+      color: #fff;
     }
     .ctrl-foot { display: flex; gap: 8px; margin-top: 8px; }
     .ctrl-foot button { flex: 1; }
 
     .seg-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .seg-btn { padding: 9px 6px; font-size: 11px; text-align: center; }
-    .seg-btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #fff; }
+    .seg-btn.active { background: rgba(56, 189, 248, 0.24); border-color: var(--cyan); color: #fff; }
 
     .daemon-tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .daemon-tag {
-      padding: 4px 8px;
-      border-radius: 8px;
+      padding: 4px 9px;
+      border-radius: 9px;
       font-size: 11px;
-      background: rgba(251, 191, 36, 0.10);
-      border: 1px solid rgba(251, 191, 36, 0.25);
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.28);
       color: #fde68a;
     }
     pre.log-box {
       margin: 8px 0 0;
       padding: 10px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.09);
       font-size: 10px;
       line-height: 1.45;
       color: #cbd5e1;
-      max-height: 180px;
+      max-height: 190px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-all;
@@ -252,56 +318,63 @@
     .banner {
       display: none;
       padding: 10px 12px;
-      border-radius: 12px;
+      border-radius: 14px;
       font-size: 12px;
       margin-bottom: 12px;
-      border: 1px solid rgba(251, 191, 36, 0.35);
-      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      background: rgba(251, 191, 36, 0.14);
       color: #fde68a;
     }
     .banner.show { display: block; }
-    .banner.err { border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.12); color: #fecaca; }
+    .banner.err { border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.14); color: #fecaca; }
 
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
+    /* Fixed Liquid Glass Bottom Dock (Real Blur) */
     .dock {
       position: fixed;
       left: 14px;
       right: 14px;
       bottom: 12px;
-      background: rgba(15, 21, 33, 0.96);
-      border: 1px solid var(--border-hi);
-      border-radius: 22px;
-      padding: 6px;
+      background: rgba(12, 18, 30, 0.66);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: 5px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-      z-index: 50;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 14px 36px rgba(0, 0, 0, 0.62);
+      z-index: 60;
+      transform: translateZ(0);
     }
     .dock-btn {
       background: transparent;
-      border: none;
-      border-radius: 16px;
-      padding: 10px 6px;
-      font-size: 12px;
+      border: 1px solid transparent;
+      box-shadow: none;
+      border-radius: 18px;
+      padding: 10px 4px;
+      font-size: 11.5px;
       font-weight: 700;
       color: var(--muted);
     }
     .dock-btn.active {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(37, 99, 235, 0.24));
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(37, 99, 235, 0.24));
       color: #fff;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-color: rgba(56, 189, 248, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
 
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 78px;
+      bottom: 80px;
       transform: translate(-50%, 16px);
-      background: #1e293b;
-      border: 1px solid var(--border-hi);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
       color: #fff;
       padding: 9px 16px;
       border-radius: 999px;
@@ -330,9 +403,10 @@
     .modal {
       width: 100%;
       max-width: 340px;
-      background: var(--card-solid);
-      border: 1px solid var(--border-hi);
-      border-radius: 18px;
+      background: var(--solid);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 20px 50px rgba(0, 0, 0, 0.7);
+      border-radius: 22px;
       padding: 18px;
     }
     .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
@@ -342,13 +416,15 @@
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div>
+  <div class="ambient-bg"></div>
+
+  <header class="topbar">
+    <div style="min-width:0;">
       <div class="brand-title">OP12 CPU Governor Pro</div>
       <div class="brand-sub" id="deviceMeta">正在同步硬件拓扑...</div>
     </div>
     <span class="pill" id="connPill"><span class="dot"></span><span id="connText">连接中</span></span>
-  </div>
+  </header>
 
   <div id="alertBanner" class="banner"></div>
 
@@ -361,24 +437,63 @@
       </div>
       <div class="kpi-grid">
         <div class="kpi">
-          <div class="kpi-label">SoC 峰值温度</div>
-          <div class="kpi-val" id="kpiCpuTemp">-- °C</div>
-          <div class="kpi-sub" id="kpiBattTemp">电池 -- °C</div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 42 42">
+              <circle class="ring-bg" cx="21" cy="21" r="17" />
+              <circle class="ring-fg" id="ringTemp" cx="21" cy="21" r="17" stroke="#34d399" />
+            </svg>
+            <div class="ring-txt" id="ringTempTxt">--</div>
+          </div>
+          <div class="kpi-info">
+            <div class="kpi-label">SoC 峰值温度</div>
+            <div class="kpi-val" id="kpiCpuTemp">-- °C</div>
+            <div class="kpi-sub" id="kpiGpuTemp">GPU -- · 电池 --</div>
+          </div>
         </div>
+
         <div class="kpi">
-          <div class="kpi-label">整机实时功耗</div>
-          <div class="kpi-val" id="kpiPower">-- W</div>
-          <div class="kpi-sub" id="kpiCurr">-- mA</div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 42 42">
+              <circle class="ring-bg" cx="21" cy="21" r="17" />
+              <circle class="ring-fg" id="ringPower" cx="21" cy="21" r="17" stroke="#38bdf8" />
+            </svg>
+            <div class="ring-txt" id="ringPowerTxt">--</div>
+          </div>
+          <div class="kpi-info">
+            <div class="kpi-label">电池实时功耗</div>
+            <div class="kpi-val" id="kpiPower">-- W</div>
+            <div class="kpi-sub" id="kpiCurr">-- mA · --%</div>
+          </div>
         </div>
+
         <div class="kpi">
-          <div class="kpi-label">CPU 总负载 / 内存</div>
-          <div class="kpi-val" id="kpiCpuLoad">--%</div>
-          <div class="kpi-sub" id="kpiMem">内存占用 --%</div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 42 42">
+              <circle class="ring-bg" cx="21" cy="21" r="17" />
+              <circle class="ring-fg" id="ringCpu" cx="21" cy="21" r="17" stroke="#a78bfa" />
+            </svg>
+            <div class="ring-txt" id="ringCpuTxt">--%</div>
+          </div>
+          <div class="kpi-info">
+            <div class="kpi-label">CPU 总算力负载</div>
+            <div class="kpi-val" id="kpiCpuLoad">--%</div>
+            <div class="kpi-sub" id="kpiMem">内存占用 --%</div>
+          </div>
         </div>
+
         <div class="kpi">
-          <div class="kpi-label">Adreno GPU</div>
-          <div class="kpi-val" id="kpiGpuFreq">-- MHz</div>
-          <div class="kpi-sub" id="kpiGpuBusy">渲染负载 --%</div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 42 42">
+              <circle class="ring-bg" cx="21" cy="21" r="17" />
+              <circle class="ring-fg" id="ringGpu" cx="21" cy="21" r="17" stroke="#fbbf24" />
+            </svg>
+            <div class="ring-txt" id="ringGpuTxt">--%</div>
+          </div>
+          <div class="kpi-info">
+            <div class="kpi-label">Adreno GPU</div>
+            <div class="kpi-val" id="kpiGpuFreq">-- MHz</div>
+            <div class="kpi-sub" id="kpiGpuBusy">渲染 --% · SOH --</div>
+          </div>
         </div>
       </div>
     </div>
@@ -396,7 +511,7 @@
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">8 核心实时算力矩阵</span>
+        <span class="card-title">8 核心动态算力矩阵</span>
         <span class="card-meta">/proc/stat 精确差值</span>
       </div>
       <div id="coreGrid" class="core-grid"></div>
@@ -405,7 +520,7 @@
     <div class="card">
       <div class="card-head">
         <span class="card-title">各簇实时主频</span>
-        <span class="card-meta" id="safeBadgeText">正常</span>
+        <span class="card-meta" id="safeBadgeText">正常可调</span>
       </div>
       <div id="monitorClusters"></div>
     </div>
@@ -442,11 +557,14 @@
 
     <div id="gpuTuningCard" class="card" style="display:none;">
       <div class="cluster-head">
-        <span class="card-title">Adreno GPU 精密调控</span>
+        <div>
+          <span class="card-title">Adreno 750 三通道调控</span>
+          <span class="card-meta" style="margin-left:6px;">pwrlevel + devfreq</span>
+        </div>
         <span class="cluster-freq" id="gpuTuneCur">-- MHz</span>
       </div>
       <div class="slider-row">
-        <div class="slider-top"><span>GPU 最小频率</span><span class="slider-val" id="gpuMinTxt">--</span></div>
+        <div class="slider-top"><span>GPU 最小频率（地板）</span><span class="slider-val" id="gpuMinTxt">--</span></div>
         <div class="range-wrap">
           <button class="step-btn" data-gstep="min:-1">-</button>
           <input type="range" id="gpuMinRange" min="0" max="1" step="1" />
@@ -454,7 +572,7 @@
         </div>
       </div>
       <div class="slider-row">
-        <div class="slider-top"><span>GPU 最大频率</span><span class="slider-val" id="gpuMaxTxt">--</span></div>
+        <div class="slider-top"><span>GPU 最大频率（封顶）</span><span class="slider-val" id="gpuMaxTxt">--</span></div>
         <div class="range-wrap">
           <button class="step-btn" data-gstep="max:-1">-</button>
           <input type="range" id="gpuMaxRange" min="0" max="1" step="1" />
@@ -463,20 +581,20 @@
       </div>
       <div id="gpuGovPills" class="gov-pills"></div>
       <div class="ctrl-foot">
-        <button id="gpuLockBtn">锁死当前最高频</button>
+        <button id="gpuLockBtn">对齐上限锁定</button>
         <button id="gpuApplyBtn" class="btn-primary">应用 GPU</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 3: 守护与实验室 -->
-  <section id="pane-guard" class="tab-pane">
+  <!-- TAB 3: 内核调优 -->
+  <section id="pane-kernel" class="tab-pane">
     <div class="card">
       <div class="card-head">
-        <span class="card-title">WALT / Schedutil 响应延迟</span>
+        <span class="card-title">UAG / WALT 响应延迟</span>
         <span class="card-meta" id="rateLimitMeta">-- µs</span>
       </div>
-      <div class="seg-group" id="rateLimitGroup">
+      <div class="seg-group">
         <button class="seg-btn" data-rl="500">500µs 极速</button>
         <button class="seg-btn" data-rl="1000">1000µs 均衡</button>
         <button class="seg-btn" data-rl="4000">4000µs 省电</button>
@@ -488,13 +606,28 @@
         <span class="card-title">前台 Uclamp 算力保底</span>
         <span class="card-meta" id="uclampMeta">--%</span>
       </div>
-      <div class="seg-group" id="uclampGroup">
+      <div class="seg-group">
         <button class="seg-btn" data-uc="0">0% 原厂</button>
         <button class="seg-btn" data-uc="20">20% 丝滑</button>
         <button class="seg-btn" data-uc="45">45% 游戏</button>
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">UFS 闪存预读与 I/O 队列</span>
+        <span class="card-meta" id="ioMeta">--</span>
+      </div>
+      <div class="seg-group">
+        <button class="seg-btn" data-io="128">128 KB 轻量</button>
+        <button class="seg-btn" data-io="512">512 KB 均衡</button>
+        <button class="seg-btn" data-io="1024">1024 KB 吞吐</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: 守护与诊断 -->
+  <section id="pane-guard" class="tab-pane">
     <div class="card">
       <div class="card-head">
         <span class="card-title">ColorOS 守护进程哨兵</span>
@@ -513,14 +646,15 @@
         <button id="safeModeBtn" class="btn-warn">切换安全模式</button>
       </div>
       <button id="diagBtn" style="width:100%;">复制完整诊断报告</button>
-      <pre id="logBox" class="log-box">点击“刷新日志”查看操作记录...</pre>
+      <pre id="logBox" class="log-box">正在加载日志...</pre>
     </div>
   </section>
 
   <nav class="dock">
     <button class="dock-btn active" data-tab="monitor">驾驶舱</button>
     <button class="dock-btn" data-tab="tuning">调频台</button>
-    <button class="dock-btn" data-tab="guard">实验室</button>
+    <button class="dock-btn" data-tab="kernel">内核</button>
+    <button class="dock-btn" data-tab="guard">守护</button>
   </nav>
 
   <div id="toast" class="toast"></div>
@@ -541,6 +675,7 @@
     const COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24"];
     const CLUSTER_LABELS = ["能效小核", "性能中核 A", "性能中核 B", "超大核 Prime"];
     const MAX_PTS = 36;
+    const RING_CIRC = 106.8;
 
     const state = {
       tab: "monitor",
@@ -549,7 +684,9 @@
       inFlight: false,
       interacting: false,
       safemode: 0,
+      battSoh: "",
       policies: [],
+      coreColorMap: {},
       hiddenClusters: {},
       history: {},
       prevStat: {},
@@ -560,20 +697,21 @@
       gpu: null,
       gpuFreqs: [],
       gpuGov: "",
-      timer: null
+      timer: null,
+      execQueue: Promise.resolve()
     };
 
     const Bridge = {
       hasKsu() {
         return typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
       },
-      exec(cmd, timeoutMs = 8000) {
+      _execRaw(cmd, timeoutMs = 8000) {
         return new Promise((resolve) => {
           if (!this.hasKsu()) {
             resolve({ errno: -1, stdout: "", stderr: "NO_KSU_BRIDGE" });
             return;
           }
-          const cb = "__op12_v2_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+          const cb = "__op12_v3_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
           let done = false;
           const timer = setTimeout(() => {
             if (!done) { done = true; delete window[cb]; resolve({ errno: -2, stdout: "", stderr: "TIMEOUT" }); }
@@ -596,6 +734,11 @@
             if (!done) { done = true; clearTimeout(timer); delete window[cb]; resolve({ errno: -4, stdout: "", stderr: String(e) }); }
           }
         });
+      },
+      exec(cmd, timeoutMs = 8000) {
+        const p = state.execQueue.then(() => this._execRaw(cmd, timeoutMs));
+        state.execQueue = p.catch(() => {});
+        return p;
       },
       async ctl(args) {
         const res = await this.exec(`chmod +x ${MOD_CTL} 2>/dev/null; sh ${MOD_CTL} ${args}`);
@@ -620,6 +763,14 @@
       if (!msg) { el.className = "banner"; el.textContent = ""; return; }
       el.textContent = msg;
       el.className = "banner show" + (isErr ? " err" : "");
+    }
+
+    function setRing(id, pct, color) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const clamped = Math.max(0, Math.min(100, pct));
+      el.style.strokeDashoffset = (RING_CIRC * (1 - clamped / 100)).toFixed(1);
+      if (color) el.style.stroke = color;
     }
 
     function confirmModal(title, desc) {
@@ -651,11 +802,15 @@
       const legBox = document.getElementById("chartLegend");
       monBox.innerHTML = "";
       legBox.innerHTML = "";
+      state.coreColorMap = {};
 
       policies.forEach((p, idx) => {
         const color = COLORS[idx % COLORS.length];
         const label = CLUSTER_LABELS[idx] || p.name.toUpperCase();
         state.history[p.name] = [];
+        (p.cpus || "").trim().split(/\s+/).filter(Boolean).forEach((c) => {
+          state.coreColorMap["cpu" + c] = color;
+        });
 
         const row = document.createElement("div");
         row.style.marginBottom = idx === policies.length - 1 ? "0" : "11px";
@@ -723,7 +878,7 @@
           </div>
           <div class="gov-pills" data-t="govs"></div>
           <div class="ctrl-foot">
-            <button data-t="lock">锁定当前最高频</button>
+            <button data-t="lock">对齐上限锁定</button>
             <button class="btn-primary" data-t="apply">应用本簇</button>
           </div>
         `;
@@ -738,8 +893,14 @@
 
         const refs = {
           cur: card.querySelector('[data-t="cur"]'),
-          minR, maxR, minTxt, maxTxt, govBox,
+          minR, maxR, minTxt, maxTxt, govBox, applyBtn,
           freqs, selectedGov: p.gov, dirty: false
+        };
+
+        const markDirty = (v) => {
+          refs.dirty = v;
+          applyBtn.className = v ? "btn-dirty" : "btn-primary";
+          applyBtn.textContent = v ? "应用本簇 *" : "应用本簇";
         };
 
         const syncLabels = () => {
@@ -750,7 +911,7 @@
         };
 
         const setIdx = (which, val) => {
-          refs.dirty = true;
+          markDirty(true);
           const clamped = Math.max(0, Math.min(maxIdx, val));
           if (which === "min") {
             minR.value = clamped;
@@ -779,7 +940,7 @@
           gp.className = "gov-pill" + (g === p.gov ? " active" : "");
           gp.textContent = g;
           gp.addEventListener("click", () => {
-            refs.dirty = true;
+            markDirty(true);
             refs.selectedGov = g;
             govBox.querySelectorAll(".gov-pill").forEach((x) => x.classList.toggle("active", x.textContent === g));
           });
@@ -787,10 +948,10 @@
         });
 
         lockBtn.addEventListener("click", () => {
-          refs.dirty = true;
+          markDirty(true);
           minR.value = maxR.value;
           syncLabels();
-          showToast("已将下限对齐上限，点击“应用本簇”生效");
+          showToast("已将下限对齐上限，点击“应用本簇 *”生效");
         });
 
         applyBtn.addEventListener("click", async () => {
@@ -800,9 +961,9 @@
           try {
             const res = await Bridge.ctl(`set_cpu ${p.name} ${fMin} ${fMax} ${refs.selectedGov}`);
             if (res.ok) {
-              refs.dirty = false;
+              markDirty(false);
               state.expectedMax[p.name] = Number(fMax);
-              showToast(`${label} 已应用并回读确认`);
+              showToast(`${label} 已写入并回读确认`);
               await pollFast(true);
             } else {
               showToast("写入失败: " + (res.error || ""));
@@ -814,10 +975,8 @@
           }
         });
 
-        const initMinI = Math.max(0, freqs.indexOf(String(p.min)));
-        const initMaxI = Math.max(0, freqs.indexOf(String(p.max)));
-        minR.value = initMinI;
-        maxR.value = initMaxI;
+        minR.value = Math.max(0, freqs.indexOf(String(p.min)));
+        maxR.value = Math.max(0, freqs.indexOf(String(p.max)));
         syncLabels();
         box.appendChild(card);
         state.tuneEls[p.name] = refs;
@@ -837,15 +996,21 @@
       const minTxt = document.getElementById("gpuMinTxt");
       const maxTxt = document.getElementById("gpuMaxTxt");
       const govBox = document.getElementById("gpuGovPills");
+      const applyBtn = document.getElementById("gpuApplyBtn");
       const maxIdx = Math.max(0, freqs.length - 1);
       minR.max = maxIdx;
       maxR.max = maxIdx;
 
+      const markG = (v) => {
+        applyBtn.className = v ? "btn-dirty" : "btn-primary";
+        applyBtn.textContent = v ? "应用 GPU *" : "应用 GPU";
+      };
       const syncG = () => {
         minTxt.textContent = fmtGpu(freqs[Number(minR.value)] || gpu.min);
         maxTxt.textContent = fmtGpu(freqs[Number(maxR.value)] || gpu.max);
       };
       const setG = (w, v) => {
+        markG(true);
         const c = Math.max(0, Math.min(maxIdx, v));
         if (w === "min") { minR.value = c; if (Number(minR.value) > Number(maxR.value)) maxR.value = minR.value; }
         else { maxR.value = c; if (Number(maxR.value) < Number(minR.value)) minR.value = maxR.value; }
@@ -865,20 +1030,23 @@
         p.className = "gov-pill" + (g === gpu.gov ? " active" : "");
         p.textContent = g;
         p.addEventListener("click", () => {
+          markG(true);
           state.gpuGov = g;
           govBox.querySelectorAll(".gov-pill").forEach((x) => x.classList.toggle("active", x.textContent === g));
         });
         govBox.appendChild(p);
       });
-      document.getElementById("gpuLockBtn").onclick = () => { minR.value = maxR.value; syncG(); };
-      document.getElementById("gpuApplyBtn").onclick = async () => {
+      document.getElementById("gpuLockBtn").onclick = () => { markG(true); minR.value = maxR.value; syncG(); };
+      applyBtn.onclick = async () => {
         const fMin = freqs[Number(minR.value)];
         const fMax = freqs[Number(maxR.value)];
+        applyBtn.disabled = true;
         try {
           const res = await Bridge.ctl(`set_gpu ${fMin} ${fMax} ${state.gpuGov}`);
-          if (res.ok) { showToast("GPU 参数已应用并回读"); await pollFast(true); }
+          if (res.ok) { markG(false); showToast("GPU 三通道参数已写入"); await pollFast(true); }
           else showToast("GPU 失败: " + (res.error || ""));
         } catch (e) { showToast("异常: " + e.message); }
+        finally { applyBtn.disabled = false; }
       };
       minR.value = Math.max(0, freqs.indexOf(String(gpu.min)));
       maxR.value = Math.max(0, freqs.indexOf(String(gpu.max)));
@@ -888,8 +1056,7 @@
     function updateCores(statStr) {
       if (!statStr) return;
       const grid = document.getElementById("coreGrid");
-      const items = statStr.split(",");
-      items.forEach((entry) => {
+      statStr.split(",").forEach((entry) => {
         const [name, totS, idleS] = entry.split(":");
         const tot = Number(totS), idle = Number(idleS);
         const prev = state.prevStat[name];
@@ -903,11 +1070,13 @@
 
         if (name === "cpu") {
           document.getElementById("kpiCpuLoad").textContent = pct + "%";
+          document.getElementById("ringCpuTxt").textContent = pct + "%";
+          setRing("ringCpu", pct, "#a78bfa");
           return;
         }
         if (!state.coreEls[name]) {
           const idx = Number(name.replace("cpu", "")) || 0;
-          const col = idx < 2 ? COLORS[0] : idx < 4 ? COLORS[1] : idx < 7 ? COLORS[2] : COLORS[3];
+          const col = state.coreColorMap[name] || COLORS[0];
           const box = document.createElement("div");
           box.className = "core-box";
           box.innerHTML = `
@@ -946,6 +1115,11 @@
         ctx.lineTo(w, y);
         ctx.stroke();
       }
+      ctx.fillStyle = "rgba(148,163,184,0.48)";
+      ctx.font = `${10 * dpr}px sans-serif`;
+      ctx.textAlign = "right";
+      ctx.fillText("100%", w - 6 * dpr, 12 * dpr);
+      ctx.fillText("50%", w - 6 * dpr, h * 0.5 - 3 * dpr);
 
       state.policies.forEach((p, idx) => {
         if (state.hiddenClusters[p.name]) return;
@@ -993,17 +1167,25 @@
       document.getElementById("safeBadgeText").textContent = state.safemode ? "写入已锁定" : "正常可调";
 
       const cpuC = d.cpu_temp > 1000 ? d.cpu_temp / 1000 : d.cpu_temp;
+      const gpuC = d.gpu_temp > 1000 ? d.gpu_temp / 1000 : d.gpu_temp;
       const battC = d.batt_temp > 1000 ? d.batt_temp / 1000 : d.batt_temp;
+      const tCol = cpuC > 68 ? "var(--rose)" : cpuC > 50 ? "var(--amber)" : "var(--mint)";
       const cpuTempEl = document.getElementById("kpiCpuTemp");
       cpuTempEl.textContent = cpuC ? cpuC.toFixed(1) + " °C" : "-- °C";
-      cpuTempEl.style.color = cpuC > 65 ? "var(--err)" : cpuC > 48 ? "var(--warn)" : "var(--ok)";
-      document.getElementById("kpiBattTemp").textContent = `电池 ${battC ? battC.toFixed(1) : "--"} °C`;
+      cpuTempEl.style.color = tCol;
+      document.getElementById("ringTempTxt").textContent = cpuC ? Math.round(cpuC) + "°" : "--";
+      setRing("ringTemp", cpuC ? (cpuC / 95) * 100 : 0, tCol);
+      document.getElementById("kpiGpuTemp").textContent = `GPU ${gpuC ? gpuC.toFixed(0) : "--"}° · 电池 ${battC ? battC.toFixed(1) : "--"}°`;
 
-      const ma = Math.round(Number(d.curr_ua || 0) / 1000);
-      const v = Number(d.volt_uv || 0) / 1000000;
+      const rawCurr = Number(d.curr_ua || 0);
+      const ma = Math.abs(rawCurr) >= 20000 ? Math.round(rawCurr / 1000) : Math.round(rawCurr);
+      const rawVolt = Number(d.volt_uv || 0);
+      const v = rawVolt > 100000 ? rawVolt / 1000000 : (rawVolt > 100 ? rawVolt / 1000 : 0);
       const watts = (Math.abs(ma) / 1000) * v;
       document.getElementById("kpiPower").textContent = watts ? watts.toFixed(2) + " W" : "-- W";
-      document.getElementById("kpiCurr").textContent = ma ? `${ma > 0 ? "+" : ""}${ma} mA` : "-- mA";
+      document.getElementById("kpiCurr").textContent = `${ma ? (ma > 0 ? "+" : "") + ma + " mA" : "--"} · ${d.batt_cap || 0}%`;
+      document.getElementById("ringPowerTxt").textContent = watts ? watts.toFixed(1) + "W" : "--";
+      setRing("ringPower", Math.min(100, (watts / 15) * 100), "#38bdf8");
 
       document.getElementById("kpiMem").textContent = `内存占用 ${d.mem_pct || 0}%`;
       document.getElementById("loadMeta").textContent = `1m 负载 ${d.load || "--"}`;
@@ -1038,10 +1220,13 @@
         document.getElementById("kpiGpuFreq").textContent = fmtGpu(d.gpu.cur);
         document.getElementById("gpuTuneCur").textContent = fmtGpu(d.gpu.cur);
         const parts = (d.gpu.busy || "").trim().split(/\s+/);
+        let gp = 0;
         if (parts.length === 2 && Number(parts[1]) > 0) {
-          const gp = Math.min(100, Math.round((Number(parts[0]) / Number(parts[1])) * 100));
-          document.getElementById("kpiGpuBusy").textContent = `渲染负载 ${gp}%`;
+          gp = Math.min(100, Math.round((Number(parts[0]) / Number(parts[1])) * 100));
         }
+        document.getElementById("ringGpuTxt").textContent = gp + "%";
+        setRing("ringGpu", gp, "#fbbf24");
+        document.getElementById("kpiGpuBusy").textContent = `渲染 ${gp}%${state.battSoh ? " · SOH " + state.battSoh + "%" : ""}`;
       }
 
       if (rebound) {
@@ -1070,21 +1255,31 @@
       state.timer = setInterval(() => pollFast(false), state.intervalMs);
     }
 
+    async function loadLogs(notify = false) {
+      const r = await Bridge.raw("logs");
+      const txt = (r.stdout || "").trim();
+      document.getElementById("logBox").textContent = txt || "暂无操作日志（在调频台修改参数后将记录于此）";
+      if (notify) showToast("日志已刷新");
+    }
+
     async function bootstrap() {
       try {
         const init = await Bridge.ctl("init");
         if (!init || !init.ok) throw new Error("INIT_FAILED");
         state.policies = init.policies || [];
+        state.battSoh = init.batt_soh || "";
         const dev = init.device || {};
         document.getElementById("deviceMeta").textContent = `${dev.model || "OnePlus 12"} · Android ${dev.android || "-"} · ${dev.selinux || "-"}`;
 
         const dArr = (dev.daemons || "").split(",").filter(Boolean);
         document.getElementById("daemonCount").textContent = dArr.length ? `${dArr.length} 个守护活跃` : "无冲突守护";
-        const dBox = document.getElementById("daemonTags");
-        dBox.innerHTML = dArr.length ? dArr.map((x) => `<span class="daemon-tag">${x}</span>`).join("") : '<span class="card-meta">未检测到常见限频守护</span>';
+        document.getElementById("daemonTags").innerHTML = dArr.length
+          ? dArr.map((x) => `<span class="daemon-tag">${x}</span>`).join("")
+          : '<span class="card-meta">未检测到常见限频守护</span>';
 
         if (init.uclamp_min !== "") document.getElementById("uclampMeta").textContent = `当前 ${init.uclamp_min}%`;
         if (state.policies[0]?.rate_limit_us) document.getElementById("rateLimitMeta").textContent = `${state.policies[0].rate_limit_us} µs`;
+        if (init.io_ra) document.getElementById("ioMeta").textContent = `预读 ${init.io_ra} KB`;
 
         buildMonitorUI(state.policies);
         buildTuningUI(state.policies);
@@ -1105,6 +1300,7 @@
         document.querySelectorAll(".dock-btn").forEach((b) => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + target));
         if (target === "monitor") drawCanvas();
+        if (target === "guard") loadLogs(false);
       });
     });
 
@@ -1129,7 +1325,10 @@
           const res = await Bridge.ctl(`preset ${mode}`);
           if (res.ok) {
             state.expectedMax = {};
-            Object.values(state.tuneEls).forEach((t) => { t.dirty = false; });
+            Object.values(state.tuneEls).forEach((t) => {
+              t.dirty = false;
+              if (t.applyBtn) { t.applyBtn.className = "btn-primary"; t.applyBtn.textContent = "应用本簇"; }
+            });
             document.querySelectorAll(".preset-card").forEach((c) => c.classList.toggle("active", c === btn));
             showToast("场景预设已生效");
             await pollFast(true);
@@ -1166,15 +1365,33 @@
       });
     });
 
+    document.querySelectorAll("[data-io]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const v = b.getAttribute("data-io");
+        try {
+          const res = await Bridge.ctl(`set_io ${v}`);
+          if (res.ok) {
+            document.getElementById("ioMeta").textContent = `预读 ${v} KB`;
+            document.querySelectorAll("[data-io]").forEach((x) => x.classList.toggle("active", x === b));
+            showToast(`闪存预读已设为 ${v} KB`);
+          } else showToast("失败: " + (res.error || ""));
+        } catch (e) { showToast("异常: " + e.message); }
+      });
+    });
+
     document.getElementById("resetBtn").addEventListener("click", async () => {
-      if (!(await confirmModal("恢复出厂默认？", "将还原所有 CPU/GPU 频率、调度器与 Uclamp 到安装前初始状态。"))) return;
+      if (!(await confirmModal("恢复出厂默认？", "将还原所有 CPU/GPU 频率、调度器、Uclamp 与 I/O 到安装前初始状态。"))) return;
       try {
         const res = await Bridge.ctl("reset");
         if (res.ok) {
           state.expectedMax = {};
-          Object.values(state.tuneEls).forEach((t) => { t.dirty = false; });
+          Object.values(state.tuneEls).forEach((t) => {
+            t.dirty = false;
+            if (t.applyBtn) { t.applyBtn.className = "btn-primary"; t.applyBtn.textContent = "应用本簇"; }
+          });
           showToast("已恢复出厂默认设置");
           await pollFast(true);
+          await loadLogs(false);
         }
       } catch (e) { showToast("异常: " + e.message); }
     });
@@ -1188,10 +1405,7 @@
       } catch (e) { showToast("异常: " + e.message); }
     });
 
-    document.getElementById("refreshLogBtn").addEventListener("click", async () => {
-      const r = await Bridge.raw("logs");
-      document.getElementById("logBox").textContent = r.stdout || r.stderr || "暂无日志";
-    });
+    document.getElementById("refreshLogBtn").addEventListener("click", () => loadLogs(true));
 
     document.getElementById("diagBtn").addEventListener("click", async () => {
       const r = await Bridge.raw("diag");
