@@ -1,18 +1,22 @@
 #!/system/bin/sh
 # OP12 CPU Governor Pro - Quick Status & Health Check Action
-MODDIR="${0%/*}"
+MODDIR="$(cd "$(dirname "$0")" && pwd)"
+[ ! -f "$MODDIR/bin/op12_ctl.sh" ] && MODDIR="/data/adb/modules/op12_cpu_governor"
 CTL="$MODDIR/bin/op12_ctl.sh"
 
 echo "========================================"
 echo "  OP12 CPU Governor Pro · 状态快速自检"
 echo "========================================"
+echo "模块路径: $MODDIR"
+echo "WebUI文件: $([ -f "$MODDIR/webroot/index.html" ] && echo '已就位' || echo '未找到')"
 
 if [ ! -x "$CTL" ]; then
   chmod 0755 "$CTL" 2>/dev/null || true
 fi
 
 if [ ! -f "$CTL" ]; then
-  echo "[错误] 缺失核心引擎 bin/op12_ctl.sh，请重新刷入模块。"
+  echo "[错误] 仍未找到 bin/op12_ctl.sh，当前目录内容如下："
+  ls -la "$MODDIR" 2>/dev/null
   exit 1
 fi
 
@@ -31,4 +35,4 @@ for p in /sys/devices/system/cpu/cpufreq/policy*; do
 done
 
 echo ""
-echo "提示：请点击模块卡片上的 WebUI 按钮打开完整可视化控制台。"
+echo "提示：若模块卡片仍未显示 WebUI 按钮，可在管理器右上角尝试软重启，或安装 KSUWebUIStandalone 打开界面。"
