@@ -6,42 +6,46 @@
   <title>OP12 CPU Governor Pro</title>
   <style>
     :root {
-      --bg: #070a10;
-      --surface: rgba(18, 24, 36, 0.76);
-      --surface-strong: rgba(24, 32, 48, 0.92);
+      --bg: #06090f;
+      --card: linear-gradient(180deg, rgba(26, 34, 50, 0.94) 0%, rgba(14, 19, 29, 0.98) 100%);
+      --card-solid: #111723;
       --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(255, 255, 255, 0.16);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #818cf8;
+      --purple: #a78bfa;
       --ok: #34d399;
       --warn: #fbbf24;
       --err: #f87171;
-      --radius: 18px;
-      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --r: 18px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+    html, body {
       margin: 0;
-      padding: 14px 14px 42px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 85% 6%, rgba(56, 189, 248, 0.16), transparent 42%),
-        radial-gradient(circle at 12% 28%, rgba(129, 140, 248, 0.14), transparent 46%),
-        var(--bg);
+      padding: 0;
+      background: var(--bg);
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      padding: 14px 14px 92px;
+      background-image:
+        radial-gradient(circle at 90% 0%, rgba(56, 189, 248, 0.13), transparent 38%),
+        radial-gradient(circle at 8% 22%, rgba(167, 139, 250, 0.10), transparent 42%);
       min-height: 100vh;
-      line-height: 1.45;
     }
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
       gap: 10px;
+      margin-bottom: 14px;
     }
-    .brand-title { font-size: 19px; font-weight: 700; letter-spacing: 0.2px; }
-    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .brand-title { font-size: 19px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
+    .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -49,48 +53,201 @@
       padding: 5px 11px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       background: rgba(52, 211, 153, 0.14);
       color: var(--ok);
-      border: 1px solid rgba(52, 211, 153, 0.28);
+      border: 1px solid rgba(52, 211, 153, 0.3);
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .pill.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
     .pill.err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.3); }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
     .card {
-      background: var(--surface);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 22px rgba(0, 0, 0, 0.35);
+      border-radius: var(--r);
+      padding: 14px;
       margin-bottom: 12px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+      contain: layout style paint;
     }
     .card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
-    }
-    .card-title { font-size: 14px; font-weight: 700; color: #e2e8f0; }
-    .card-meta { font-size: 11px; color: var(--muted); }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+      margin-bottom: 11px;
     }
+    .card-title { font-size: 14px; font-weight: 700; color: #e2e8f0; white-space: nowrap; flex-shrink: 0; }
+    .card-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .kpi {
-      background: rgba(255, 255, 255, 0.035);
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 12px;
-      padding: 10px;
+      border-radius: 13px;
+      padding: 10px 11px;
     }
     .kpi-label { font-size: 11px; color: var(--muted); }
-    .kpi-val { font-size: 15px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 18px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 10px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .canvas-wrap {
+      width: 100%;
+      height: 150px;
+      background: rgba(4, 7, 13, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .leg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .leg-btn.off { opacity: 0.38; }
+    .swatch { width: 8px; height: 8px; border-radius: 3px; }
+
+    .core-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .core-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 11px;
+      padding: 8px;
+    }
+    .core-top { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+    .core-pct { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.28s var(--ease);
+      will-change: transform;
+    }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .preset-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .preset-card.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .preset-name { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .preset-desc { font-size: 11px; color: var(--muted); }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+      transition: transform 0.12s var(--ease), opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: rgba(56, 189, 248, 0.4); }
+    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
+
+    .cluster-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .cluster-freq { font-size: 17px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .slider-row { margin: 10px 0; }
+    .slider-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+    .slider-val { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .range-wrap { display: flex; align-items: center; gap: 8px; }
+    .step-btn { padding: 4px 10px; font-size: 13px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); }
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .gov-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .gov-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .gov-pill.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .ctrl-foot { display: flex; gap: 8px; margin-top: 8px; }
+    .ctrl-foot button { flex: 1; }
+
+    .seg-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .seg-btn { padding: 9px 6px; font-size: 11px; text-align: center; }
+    .seg-btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #fff; }
+
+    .daemon-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .daemon-tag {
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      background: rgba(251, 191, 36, 0.10);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      color: #fde68a;
+    }
+    pre.log-box {
+      margin: 8px 0 0;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
 
     .banner {
       display: none;
@@ -98,109 +255,63 @@
       border-radius: 12px;
       font-size: 12px;
       margin-bottom: 12px;
-      border: 1px solid rgba(251, 191, 36, 0.32);
+      border: 1px solid rgba(251, 191, 36, 0.35);
       background: rgba(251, 191, 36, 0.12);
       color: #fde68a;
     }
     .banner.show { display: block; }
-    .banner.err { border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.12); color: #fecaca; }
+    .banner.err { border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.12); color: #fecaca; }
 
-    .chart-box {
-      width: 100%;
-      height: 118px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 12px;
-      overflow: hidden;
-      position: relative;
-    }
-    svg.spark { width: 100%; height: 100%; display: block; }
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--muted); }
-    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-    .swatch { width: 9px; height: 9px; border-radius: 3px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
 
-    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    button {
-      border: none;
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--border);
-      cursor: pointer;
-      transition: transform 0.16s var(--spring), background 0.15s ease, opacity 0.15s ease;
-    }
-    button:active { transform: scale(0.96); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: rgba(56, 189, 248, 0.35); }
-    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
-    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
-
-    .cluster-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 8px;
-    }
-    .cluster-name { font-size: 14px; font-weight: 700; }
-    .cluster-freq { font-size: 16px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-    .bar-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      margin-bottom: 10px;
-    }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      transition: width 0.35s var(--spring);
-    }
-    .ctrl-row {
+    .dock {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      background: rgba(15, 21, 33, 0.96);
+      border: 1px solid var(--border-hi);
+      border-radius: 22px;
+      padding: 6px;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      z-index: 50;
     }
-    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    select {
-      width: 100%;
-      background: rgba(9, 13, 22, 0.85);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 8px 10px;
+    .dock-btn {
+      background: transparent;
+      border: none;
+      border-radius: 16px;
+      padding: 10px 6px;
       font-size: 12px;
-      outline: none;
+      font-weight: 700;
+      color: var(--muted);
     }
-    .ctrl-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
-    .ctrl-actions select { flex: 1; }
-    .ctrl-actions button { flex: 0 0 auto; padding: 9px 14px; }
+    .dock-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(37, 99, 235, 0.24));
+      color: #fff;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
 
-    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 20px;
-      transform: translate(-50%, 24px);
-      background: var(--surface-strong);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: var(--text);
-      padding: 10px 16px;
+      bottom: 78px;
+      transform: translate(-50%, 16px);
+      background: #1e293b;
+      border: 1px solid var(--border-hi);
+      color: #fff;
+      padding: 9px 16px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.25s var(--spring);
-      z-index: 99;
-      max-width: 90vw;
+      transition: opacity 0.18s ease, transform 0.22s var(--ease);
+      z-index: 90;
+      max-width: 88vw;
       text-align: center;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -208,8 +319,7 @@
     .modal-mask {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(6px);
+      background: rgba(0, 0, 0, 0.72);
       display: none;
       align-items: center;
       justify-content: center;
@@ -219,13 +329,13 @@
     .modal-mask.show { display: flex; }
     .modal {
       width: 100%;
-      max-width: 360px;
-      background: #111827;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 340px;
+      background: var(--card-solid);
+      border: 1px solid var(--border-hi);
       border-radius: 18px;
       padding: 18px;
     }
-    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
     .modal-desc { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; }
     .modal-btns { display: flex; gap: 10px; }
     .modal-btns button { flex: 1; }
@@ -235,95 +345,183 @@
   <div class="topbar">
     <div>
       <div class="brand-title">OP12 CPU Governor Pro</div>
-      <div class="brand-sub" id="deviceMeta">正在初始化硬件拓扑...</div>
+      <div class="brand-sub" id="deviceMeta">正在同步硬件拓扑...</div>
     </div>
     <span class="pill" id="connPill"><span class="dot"></span><span id="connText">连接中</span></span>
   </div>
 
   <div id="alertBanner" class="banner"></div>
 
-  <div class="card">
-    <div class="card-head">
-      <span class="card-title">系统遥测概览</span>
-      <span class="card-meta" id="daemonMeta">哨兵监测中</span>
+  <!-- TAB 1: 驾驶舱 -->
+  <section id="pane-monitor" class="tab-pane active">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">实时硬件遥测</span>
+        <span class="card-meta" id="loadMeta">负载 --</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">SoC 峰值温度</div>
+          <div class="kpi-val" id="kpiCpuTemp">-- °C</div>
+          <div class="kpi-sub" id="kpiBattTemp">电池 -- °C</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">整机实时功耗</div>
+          <div class="kpi-val" id="kpiPower">-- W</div>
+          <div class="kpi-sub" id="kpiCurr">-- mA</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">CPU 总负载 / 内存</div>
+          <div class="kpi-val" id="kpiCpuLoad">--%</div>
+          <div class="kpi-sub" id="kpiMem">内存占用 --%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Adreno GPU</div>
+          <div class="kpi-val" id="kpiGpuFreq">-- MHz</div>
+          <div class="kpi-sub" id="kpiGpuBusy">渲染负载 --%</div>
+        </div>
+      </div>
     </div>
-    <div class="kpi-grid">
-      <div class="kpi">
-        <div class="kpi-label">峰值温度</div>
-        <div class="kpi-val" id="kpiTemp">-- °C</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">安全模式</div>
-        <div class="kpi-val" id="kpiSafe">--</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">GPU 当前频率</div>
-        <div class="kpi-val" id="kpiGpu">-- MHz</div>
-      </div>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="card-head">
-      <span class="card-title">实时多簇主频波形</span>
-      <button id="pauseBtn" style="padding:4px 10px;font-size:11px;">暂停采样</button>
-    </div>
-    <div class="chart-box">
-      <svg id="sparkSvg" class="spark" viewBox="0 0 320 118" preserveAspectRatio="none"></svg>
-    </div>
-    <div id="sparkLegend" class="legend"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-head">
-      <span class="card-title">场景模式预设</span>
-      <span class="card-meta">自动备份 · 回读校验</span>
-    </div>
-    <div class="preset-grid">
-      <button data-preset="eco">极客省电</button>
-      <button data-preset="balance">日常均衡</button>
-      <button data-preset="performance" class="btn-primary">性能释放</button>
-      <button data-preset="lock_max" class="btn-warn">全核锁满</button>
-    </div>
-  </div>
-
-  <div id="clustersContainer"></div>
-
-  <div id="gpuCard" class="card" style="display:none;">
-    <div class="cluster-head">
-      <div>
-        <span class="cluster-name">Adreno GPU 引擎</span>
-        <span class="card-meta" id="gpuBusyMeta"></span>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">多簇实时频谱</span>
+        <button id="rateBtn" style="padding:4px 10px;font-size:11px;">1.0s 采样</button>
       </div>
-      <span class="cluster-freq" id="gpuCurFreq">-- MHz</span>
-    </div>
-    <div class="ctrl-row">
-      <div class="field">
-        <label>GPU 最小频率</label>
-        <select id="gpuMinSel"></select>
+      <div class="canvas-wrap">
+        <canvas id="freqCanvas"></canvas>
       </div>
-      <div class="field">
-        <label>GPU 最大频率</label>
-        <select id="gpuMaxSel"></select>
-      </div>
+      <div id="chartLegend" class="legend"></div>
     </div>
-    <div class="ctrl-actions">
-      <select id="gpuGovSel"></select>
-      <button id="gpuApplyBtn" class="btn-primary">应用 GPU</button>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="card-head">
-      <span class="card-title">安全兜底与自诊断</span>
-      <span class="card-meta">防呆保护</span>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">8 核心实时算力矩阵</span>
+        <span class="card-meta">/proc/stat 精确差值</span>
+      </div>
+      <div id="coreGrid" class="core-grid"></div>
     </div>
-    <div class="action-grid">
-      <button id="resetBtn" class="btn-danger">恢复出厂默认</button>
-      <button id="safeModeBtn">切换安全模式</button>
-      <button id="diagBtn" style="grid-column: span 2;">复制完整诊断报告</button>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">各簇实时主频</span>
+        <span class="card-meta" id="safeBadgeText">正常</span>
+      </div>
+      <div id="monitorClusters"></div>
     </div>
-  </div>
+  </section>
+
+  <!-- TAB 2: 调频台 -->
+  <section id="pane-tuning" class="tab-pane">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">智能场景预设</span>
+        <span class="card-meta">备份 · 边界校验 · 回读</span>
+      </div>
+      <div class="preset-grid">
+        <button class="preset-card" data-preset="eco">
+          <div class="preset-name">极客省电</div>
+          <div class="preset-desc">限制高耗频段 · 长效续航</div>
+        </button>
+        <button class="preset-card" data-preset="balance">
+          <div class="preset-name">日常均衡</div>
+          <div class="preset-desc">全频段自适应 · 原厂调校</div>
+        </button>
+        <button class="preset-card" data-preset="performance">
+          <div class="preset-name">性能释放</div>
+          <div class="preset-desc">抬高最低频 · 丝滑高帧</div>
+        </button>
+        <button class="preset-card" data-preset="lock_max">
+          <div class="preset-name">全核锁满</div>
+          <div class="preset-desc">全簇最高频 · 二次确认</div>
+        </button>
+      </div>
+    </div>
+
+    <div id="tuningClusters"></div>
+
+    <div id="gpuTuningCard" class="card" style="display:none;">
+      <div class="cluster-head">
+        <span class="card-title">Adreno GPU 精密调控</span>
+        <span class="cluster-freq" id="gpuTuneCur">-- MHz</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>GPU 最小频率</span><span class="slider-val" id="gpuMinTxt">--</span></div>
+        <div class="range-wrap">
+          <button class="step-btn" data-gstep="min:-1">-</button>
+          <input type="range" id="gpuMinRange" min="0" max="1" step="1" />
+          <button class="step-btn" data-gstep="min:1">+</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>GPU 最大频率</span><span class="slider-val" id="gpuMaxTxt">--</span></div>
+        <div class="range-wrap">
+          <button class="step-btn" data-gstep="max:-1">-</button>
+          <input type="range" id="gpuMaxRange" min="0" max="1" step="1" />
+          <button class="step-btn" data-gstep="max:1">+</button>
+        </div>
+      </div>
+      <div id="gpuGovPills" class="gov-pills"></div>
+      <div class="ctrl-foot">
+        <button id="gpuLockBtn">锁死当前最高频</button>
+        <button id="gpuApplyBtn" class="btn-primary">应用 GPU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 守护与实验室 -->
+  <section id="pane-guard" class="tab-pane">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">WALT / Schedutil 响应延迟</span>
+        <span class="card-meta" id="rateLimitMeta">-- µs</span>
+      </div>
+      <div class="seg-group" id="rateLimitGroup">
+        <button class="seg-btn" data-rl="500">500µs 极速</button>
+        <button class="seg-btn" data-rl="1000">1000µs 均衡</button>
+        <button class="seg-btn" data-rl="4000">4000µs 省电</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">前台 Uclamp 算力保底</span>
+        <span class="card-meta" id="uclampMeta">--%</span>
+      </div>
+      <div class="seg-group" id="uclampGroup">
+        <button class="seg-btn" data-uc="0">0% 原厂</button>
+        <button class="seg-btn" data-uc="20">20% 丝滑</button>
+        <button class="seg-btn" data-uc="45">45% 游戏</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">ColorOS 守护进程哨兵</span>
+        <span class="card-meta" id="daemonCount">检测中</span>
+      </div>
+      <div id="daemonTags" class="daemon-tags"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">安全兜底与黑盒日志</span>
+        <button id="refreshLogBtn" style="padding:4px 10px;font-size:11px;">刷新日志</button>
+      </div>
+      <div class="preset-grid" style="margin-bottom:8px;">
+        <button id="resetBtn" class="btn-danger">恢复出厂默认</button>
+        <button id="safeModeBtn" class="btn-warn">切换安全模式</button>
+      </div>
+      <button id="diagBtn" style="width:100%;">复制完整诊断报告</button>
+      <pre id="logBox" class="log-box">点击“刷新日志”查看操作记录...</pre>
+    </div>
+  </section>
+
+  <nav class="dock">
+    <button class="dock-btn active" data-tab="monitor">驾驶舱</button>
+    <button class="dock-btn" data-tab="tuning">调频台</button>
+    <button class="dock-btn" data-tab="guard">实验室</button>
+  </nav>
 
   <div id="toast" class="toast"></div>
 
@@ -341,17 +539,28 @@
   <script>
     const MOD_CTL = "/data/adb/modules/op12_cpu_governor/bin/op12_ctl.sh";
     const COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24"];
-    const MAX_POINTS = 32;
+    const CLUSTER_LABELS = ["能效小核", "性能中核 A", "性能中核 B", "超大核 Prime"];
+    const MAX_PTS = 36;
 
     const state = {
+      tab: "monitor",
+      intervalMs: 1000,
       paused: false,
+      inFlight: false,
       interacting: false,
       safemode: 0,
-      initialized: false,
+      policies: [],
+      hiddenClusters: {},
       history: {},
+      prevStat: {},
+      coreEls: {},
+      monEls: {},
+      tuneEls: {},
       expectedMax: {},
-      policyEls: {},
-      gpuInitialized: false
+      gpu: null,
+      gpuFreqs: [],
+      gpuGov: "",
+      timer: null
     };
 
     const Bridge = {
@@ -364,61 +573,37 @@
             resolve({ errno: -1, stdout: "", stderr: "NO_KSU_BRIDGE" });
             return;
           }
-          const cb = "__op12_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+          const cb = "__op12_v2_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
           let done = false;
           const timer = setTimeout(() => {
-            if (!done) {
-              done = true;
-              delete window[cb];
-              resolve({ errno: -2, stdout: "", stderr: "TIMEOUT" });
-            }
+            if (!done) { done = true; delete window[cb]; resolve({ errno: -2, stdout: "", stderr: "TIMEOUT" }); }
           }, timeoutMs);
           window[cb] = (errno, stdout, stderr) => {
             if (done) return;
-            done = true;
-            clearTimeout(timer);
-            delete window[cb];
+            done = true; clearTimeout(timer); delete window[cb];
             resolve({ errno: Number(errno), stdout: stdout || "", stderr: stderr || "" });
           };
           try {
             const ret = window.ksu.exec(cmd, "{}", cb);
             if (ret && typeof ret.then === "function") {
               ret.then((r) => {
-                if (!done) {
-                  done = true;
-                  clearTimeout(timer);
-                  delete window[cb];
-                  resolve({ errno: Number(r?.errno ?? 0), stdout: r?.stdout || "", stderr: r?.stderr || "" });
-                }
+                if (!done) { done = true; clearTimeout(timer); delete window[cb]; resolve({ errno: Number(r?.errno ?? 0), stdout: r?.stdout || "", stderr: r?.stderr || "" }); }
               }).catch((e) => {
-                if (!done) {
-                  done = true;
-                  clearTimeout(timer);
-                  delete window[cb];
-                  resolve({ errno: -3, stdout: "", stderr: String(e) });
-                }
+                if (!done) { done = true; clearTimeout(timer); delete window[cb]; resolve({ errno: -3, stdout: "", stderr: String(e) }); }
               });
             }
           } catch (e) {
-            if (!done) {
-              done = true;
-              clearTimeout(timer);
-              delete window[cb];
-              resolve({ errno: -4, stdout: "", stderr: String(e) });
-            }
+            if (!done) { done = true; clearTimeout(timer); delete window[cb]; resolve({ errno: -4, stdout: "", stderr: String(e) }); }
           }
         });
       },
       async ctl(args) {
         const res = await this.exec(`chmod +x ${MOD_CTL} 2>/dev/null; sh ${MOD_CTL} ${args}`);
-        if (res.errno !== 0 && !res.stdout) {
-          throw new Error(res.stderr || "EXEC_FAILED");
-        }
-        try {
-          return JSON.parse(res.stdout.trim());
-        } catch (_) {
-          throw new Error("INVALID_JSON: " + res.stdout.slice(0, 120));
-        }
+        if (res.errno !== 0 && !res.stdout) throw new Error(res.stderr || "EXEC_FAILED");
+        return JSON.parse(res.stdout.trim());
+      },
+      async raw(args) {
+        return await this.exec(`sh ${MOD_CTL} ${args}`);
       }
     };
 
@@ -427,16 +612,12 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+      el._t = setTimeout(() => el.classList.remove("show"), 2400);
     }
 
     function showAlert(msg, isErr = false) {
       const el = document.getElementById("alertBanner");
-      if (!msg) {
-        el.className = "banner";
-        el.textContent = "";
-        return;
-      }
+      if (!msg) { el.className = "banner"; el.textContent = ""; return; }
       el.textContent = msg;
       el.className = "banner show" + (isErr ? " err" : "");
     }
@@ -447,345 +628,583 @@
         document.getElementById("modalTitle").textContent = title;
         document.getElementById("modalDesc").textContent = desc;
         mask.classList.add("show");
-        const cleanup = (val) => {
+        const fin = (v) => {
           mask.classList.remove("show");
           document.getElementById("modalConfirm").onclick = null;
           document.getElementById("modalCancel").onclick = null;
-          resolve(val);
+          resolve(v);
         };
-        document.getElementById("modalConfirm").onclick = () => cleanup(true);
-        document.getElementById("modalCancel").onclick = () => cleanup(false);
+        document.getElementById("modalConfirm").onclick = () => fin(true);
+        document.getElementById("modalCancel").onclick = () => fin(false);
       });
     }
 
-    function fmtMhz(khz) {
-      return Math.round(Number(khz || 0) / 1000) + " MHz";
-    }
-
-    function fmtGpuMhz(hz) {
+    const fmtMhz = (khz) => Math.round(Number(khz || 0) / 1000) + " MHz";
+    const fmtGhz = (khz) => (Number(khz || 0) / 1000000).toFixed(2) + " GHz";
+    const fmtGpu = (hz) => {
       const n = Number(hz || 0);
       return (n > 1000000 ? Math.round(n / 1000000) : Math.round(n / 1000)) + " MHz";
-    }
+    };
 
-    function fillSelect(sel, items, current, formatter) {
-      const frag = document.createDocumentFragment();
-      items.forEach((v) => {
-        const opt = document.createElement("option");
-        opt.value = v;
-        opt.textContent = formatter ? formatter(v) : v;
-        if (String(v) === String(current)) opt.selected = true;
-        frag.appendChild(opt);
-      });
-      sel.innerHTML = "";
-      sel.appendChild(frag);
-    }
+    function buildMonitorUI(policies) {
+      const monBox = document.getElementById("monitorClusters");
+      const legBox = document.getElementById("chartLegend");
+      monBox.innerHTML = "";
+      legBox.innerHTML = "";
 
-    function bindInteractionLock(el) {
-      el.addEventListener("focus", () => { state.interacting = true; });
-      el.addEventListener("blur", () => { state.interacting = false; });
-      el.addEventListener("change", () => { state.interacting = false; });
-    }
+      policies.forEach((p, idx) => {
+        const color = COLORS[idx % COLORS.length];
+        const label = CLUSTER_LABELS[idx] || p.name.toUpperCase();
+        state.history[p.name] = [];
 
-    function ensurePolicyCard(p, idx) {
-      if (state.policyEls[p.name]) return state.policyEls[p.name];
-      const container = document.getElementById("clustersContainer");
-      const card = document.createElement("div");
-      card.className = "card";
-
-      const freqs = (p.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
-      const govs = (p.avail_govs || "").trim().split(/\s+/).filter(Boolean);
-
-      card.innerHTML = `
-        <div class="cluster-head">
-          <div>
-            <span class="cluster-name">${p.name.toUpperCase()}</span>
-            <span class="card-meta">核心 ${p.cpus || "-"}</span>
+        const row = document.createElement("div");
+        row.style.marginBottom = idx === policies.length - 1 ? "0" : "11px";
+        row.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <span style="font-size:12px;font-weight:700;">${label} <span style="color:var(--muted);font-weight:500;">(${p.name})</span></span>
+            <span style="font-size:13px;font-weight:800;color:${color};font-variant-numeric:tabular-nums;" data-m="cur">--</span>
           </div>
-          <span class="cluster-freq" data-role="cur">-- MHz</span>
-        </div>
-        <div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>
-        <div class="ctrl-row">
-          <div class="field"><label>最小频率</label><select data-role="min"></select></div>
-          <div class="field"><label>最大频率</label><select data-role="max"></select></div>
-        </div>
-        <div class="ctrl-actions">
-          <select data-role="gov"></select>
-          <button class="btn-primary" data-role="apply">应用</button>
-        </div>
-      `;
+          <div class="bar-track"><div class="bar-fill" style="background:${color};" data-m="bar"></div></div>
+        `;
+        monBox.appendChild(row);
+        state.monEls[p.name] = {
+          cur: row.querySelector('[data-m="cur"]'),
+          bar: row.querySelector('[data-m="bar"]'),
+          hwMax: Math.max(Number(p.hw_max || p.max || 1), 1)
+        };
 
-      const minSel = card.querySelector('[data-role="min"]');
-      const maxSel = card.querySelector('[data-role="max"]');
-      const govSel = card.querySelector('[data-role="gov"]');
-      const applyBtn = card.querySelector('[data-role="apply"]');
+        const leg = document.createElement("button");
+        leg.className = "leg-btn";
+        leg.innerHTML = `<span class="swatch" style="background:${color}"></span>${label}`;
+        leg.addEventListener("click", () => {
+          state.hiddenClusters[p.name] = !state.hiddenClusters[p.name];
+          leg.classList.toggle("off", !!state.hiddenClusters[p.name]);
+          drawCanvas();
+        });
+        legBox.appendChild(leg);
+      });
+    }
 
-      fillSelect(minSel, freqs, p.min, fmtMhz);
-      fillSelect(maxSel, freqs, p.max, fmtMhz);
-      fillSelect(govSel, govs, p.gov);
-      [minSel, maxSel, govSel].forEach(bindInteractionLock);
+    function buildTuningUI(policies) {
+      const box = document.getElementById("tuningClusters");
+      box.innerHTML = "";
+      policies.forEach((p, idx) => {
+        const color = COLORS[idx % COLORS.length];
+        const label = CLUSTER_LABELS[idx] || p.name.toUpperCase();
+        const freqs = (p.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+        const govs = (p.avail_govs || "").trim().split(/\s+/).filter(Boolean);
+        const maxIdx = Math.max(0, freqs.length - 1);
 
-      applyBtn.addEventListener("click", async () => {
-        const minV = minSel.value;
-        const maxV = maxSel.value;
-        const govV = govSel.value;
-        if (Number(minV) > Number(maxV)) {
-          showToast("最小频率不能高于最大频率");
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="cluster-head">
+            <div>
+              <span class="card-title">${label}</span>
+              <span class="card-meta" style="margin-left:6px;">核心 ${p.cpus || "-"}</span>
+            </div>
+            <span class="cluster-freq" style="color:${color};" data-t="cur">-- MHz</span>
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>最小频率下限</span><span class="slider-val" data-t="minTxt">--</span></div>
+            <div class="range-wrap">
+              <button class="step-btn" data-step="min:-1">-</button>
+              <input type="range" data-t="minR" min="0" max="${maxIdx}" step="1" />
+              <button class="step-btn" data-step="min:1">+</button>
+            </div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>最大频率上限</span><span class="slider-val" data-t="maxTxt">--</span></div>
+            <div class="range-wrap">
+              <button class="step-btn" data-step="max:-1">-</button>
+              <input type="range" data-t="maxR" min="0" max="${maxIdx}" step="1" />
+              <button class="step-btn" data-step="max:1">+</button>
+            </div>
+          </div>
+          <div class="gov-pills" data-t="govs"></div>
+          <div class="ctrl-foot">
+            <button data-t="lock">锁定当前最高频</button>
+            <button class="btn-primary" data-t="apply">应用本簇</button>
+          </div>
+        `;
+
+        const minR = card.querySelector('[data-t="minR"]');
+        const maxR = card.querySelector('[data-t="maxR"]');
+        const minTxt = card.querySelector('[data-t="minTxt"]');
+        const maxTxt = card.querySelector('[data-t="maxTxt"]');
+        const govBox = card.querySelector('[data-t="govs"]');
+        const lockBtn = card.querySelector('[data-t="lock"]');
+        const applyBtn = card.querySelector('[data-t="apply"]');
+
+        const refs = {
+          cur: card.querySelector('[data-t="cur"]'),
+          minR, maxR, minTxt, maxTxt, govBox,
+          freqs, selectedGov: p.gov, dirty: false
+        };
+
+        const syncLabels = () => {
+          const fiMin = freqs[Number(minR.value)] || p.min;
+          const fiMax = freqs[Number(maxR.value)] || p.max;
+          minTxt.textContent = fmtMhz(fiMin);
+          maxTxt.textContent = fmtMhz(fiMax);
+        };
+
+        const setIdx = (which, val) => {
+          refs.dirty = true;
+          const clamped = Math.max(0, Math.min(maxIdx, val));
+          if (which === "min") {
+            minR.value = clamped;
+            if (Number(minR.value) > Number(maxR.value)) maxR.value = minR.value;
+          } else {
+            maxR.value = clamped;
+            if (Number(maxR.value) < Number(minR.value)) minR.value = maxR.value;
+          }
+          syncLabels();
+        };
+
+        minR.addEventListener("input", () => { state.interacting = true; setIdx("min", Number(minR.value)); });
+        maxR.addEventListener("input", () => { state.interacting = true; setIdx("max", Number(maxR.value)); });
+        minR.addEventListener("change", () => { state.interacting = false; });
+        maxR.addEventListener("change", () => { state.interacting = false; });
+
+        card.querySelectorAll("[data-step]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const [w, d] = b.getAttribute("data-step").split(":");
+            setIdx(w, Number(w === "min" ? minR.value : maxR.value) + Number(d));
+          });
+        });
+
+        govs.forEach((g) => {
+          const gp = document.createElement("button");
+          gp.className = "gov-pill" + (g === p.gov ? " active" : "");
+          gp.textContent = g;
+          gp.addEventListener("click", () => {
+            refs.dirty = true;
+            refs.selectedGov = g;
+            govBox.querySelectorAll(".gov-pill").forEach((x) => x.classList.toggle("active", x.textContent === g));
+          });
+          govBox.appendChild(gp);
+        });
+
+        lockBtn.addEventListener("click", () => {
+          refs.dirty = true;
+          minR.value = maxR.value;
+          syncLabels();
+          showToast("已将下限对齐上限，点击“应用本簇”生效");
+        });
+
+        applyBtn.addEventListener("click", async () => {
+          const fMin = freqs[Number(minR.value)] || p.min;
+          const fMax = freqs[Number(maxR.value)] || p.max;
+          applyBtn.disabled = true;
+          try {
+            const res = await Bridge.ctl(`set_cpu ${p.name} ${fMin} ${fMax} ${refs.selectedGov}`);
+            if (res.ok) {
+              refs.dirty = false;
+              state.expectedMax[p.name] = Number(fMax);
+              showToast(`${label} 已应用并回读确认`);
+              await pollFast(true);
+            } else {
+              showToast("写入失败: " + (res.error || ""));
+            }
+          } catch (e) {
+            showToast("异常: " + e.message);
+          } finally {
+            applyBtn.disabled = false;
+          }
+        });
+
+        const initMinI = Math.max(0, freqs.indexOf(String(p.min)));
+        const initMaxI = Math.max(0, freqs.indexOf(String(p.max)));
+        minR.value = initMinI;
+        maxR.value = initMaxI;
+        syncLabels();
+        box.appendChild(card);
+        state.tuneEls[p.name] = refs;
+      });
+    }
+
+    function buildGpuUI(gpu) {
+      if (!gpu || !gpu.supported) return;
+      document.getElementById("gpuTuningCard").style.display = "block";
+      const freqs = (gpu.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+      const govs = (gpu.avail_govs || "").trim().split(/\s+/).filter(Boolean);
+      state.gpuFreqs = freqs;
+      state.gpuGov = gpu.gov;
+
+      const minR = document.getElementById("gpuMinRange");
+      const maxR = document.getElementById("gpuMaxRange");
+      const minTxt = document.getElementById("gpuMinTxt");
+      const maxTxt = document.getElementById("gpuMaxTxt");
+      const govBox = document.getElementById("gpuGovPills");
+      const maxIdx = Math.max(0, freqs.length - 1);
+      minR.max = maxIdx;
+      maxR.max = maxIdx;
+
+      const syncG = () => {
+        minTxt.textContent = fmtGpu(freqs[Number(minR.value)] || gpu.min);
+        maxTxt.textContent = fmtGpu(freqs[Number(maxR.value)] || gpu.max);
+      };
+      const setG = (w, v) => {
+        const c = Math.max(0, Math.min(maxIdx, v));
+        if (w === "min") { minR.value = c; if (Number(minR.value) > Number(maxR.value)) maxR.value = minR.value; }
+        else { maxR.value = c; if (Number(maxR.value) < Number(minR.value)) minR.value = maxR.value; }
+        syncG();
+      };
+      minR.addEventListener("input", () => setG("min", Number(minR.value)));
+      maxR.addEventListener("input", () => setG("max", Number(maxR.value)));
+      document.querySelectorAll("[data-gstep]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const [w, d] = b.getAttribute("data-gstep").split(":");
+          setG(w, Number(w === "min" ? minR.value : maxR.value) + Number(d));
+        });
+      });
+      govBox.innerHTML = "";
+      govs.forEach((g) => {
+        const p = document.createElement("button");
+        p.className = "gov-pill" + (g === gpu.gov ? " active" : "");
+        p.textContent = g;
+        p.addEventListener("click", () => {
+          state.gpuGov = g;
+          govBox.querySelectorAll(".gov-pill").forEach((x) => x.classList.toggle("active", x.textContent === g));
+        });
+        govBox.appendChild(p);
+      });
+      document.getElementById("gpuLockBtn").onclick = () => { minR.value = maxR.value; syncG(); };
+      document.getElementById("gpuApplyBtn").onclick = async () => {
+        const fMin = freqs[Number(minR.value)];
+        const fMax = freqs[Number(maxR.value)];
+        try {
+          const res = await Bridge.ctl(`set_gpu ${fMin} ${fMax} ${state.gpuGov}`);
+          if (res.ok) { showToast("GPU 参数已应用并回读"); await pollFast(true); }
+          else showToast("GPU 失败: " + (res.error || ""));
+        } catch (e) { showToast("异常: " + e.message); }
+      };
+      minR.value = Math.max(0, freqs.indexOf(String(gpu.min)));
+      maxR.value = Math.max(0, freqs.indexOf(String(gpu.max)));
+      syncG();
+    }
+
+    function updateCores(statStr) {
+      if (!statStr) return;
+      const grid = document.getElementById("coreGrid");
+      const items = statStr.split(",");
+      items.forEach((entry) => {
+        const [name, totS, idleS] = entry.split(":");
+        const tot = Number(totS), idle = Number(idleS);
+        const prev = state.prevStat[name];
+        let pct = 0;
+        if (prev && tot > prev.tot) {
+          const dt = tot - prev.tot;
+          const di = idle - prev.idle;
+          pct = Math.max(0, Math.min(100, Math.round(((dt - di) / dt) * 100)));
+        }
+        state.prevStat[name] = { tot, idle };
+
+        if (name === "cpu") {
+          document.getElementById("kpiCpuLoad").textContent = pct + "%";
           return;
         }
-        applyBtn.disabled = true;
-        try {
-          const res = await Bridge.ctl(`set_cpu ${p.name} ${minV} ${maxV} ${govV}`);
-          if (res.ok) {
-            state.expectedMax[p.name] = Number(maxV);
-            showToast(`${p.name} 已应用并回读确认`);
-            await tick(true);
-          } else {
-            showToast("失败: " + (res.error || "未知错误"));
-          }
-        } catch (e) {
-          showToast("执行异常: " + e.message);
-        } finally {
-          applyBtn.disabled = false;
+        if (!state.coreEls[name]) {
+          const idx = Number(name.replace("cpu", "")) || 0;
+          const col = idx < 2 ? COLORS[0] : idx < 4 ? COLORS[1] : idx < 7 ? COLORS[2] : COLORS[3];
+          const box = document.createElement("div");
+          box.className = "core-box";
+          box.innerHTML = `
+            <div class="core-top"><span>C${idx}</span><span class="core-pct" data-c="pct">0%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="background:${col};" data-c="bar"></div></div>
+          `;
+          grid.appendChild(box);
+          state.coreEls[name] = {
+            pct: box.querySelector('[data-c="pct"]'),
+            bar: box.querySelector('[data-c="bar"]')
+          };
         }
+        state.coreEls[name].pct.textContent = pct + "%";
+        state.coreEls[name].bar.style.transform = `scaleX(${(pct / 100).toFixed(2)})`;
       });
-
-      container.appendChild(card);
-      const refs = {
-        curEl: card.querySelector('[data-role="cur"]'),
-        barEl: card.querySelector('[data-role="bar"]'),
-        minSel, maxSel, govSel,
-        color: COLORS[idx % COLORS.length]
-      };
-      state.policyEls[p.name] = refs;
-      state.history[p.name] = [];
-      return refs;
     }
 
-    function updateSparkline(policies) {
-      const svg = document.getElementById("sparkSvg");
-      const legend = document.getElementById("sparkLegend");
-      if (!svg.childElementCount) {
-        policies.forEach((p, idx) => {
-          const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-          poly.setAttribute("fill", "none");
-          poly.setAttribute("stroke", COLORS[idx % COLORS.length]);
-          poly.setAttribute("stroke-width", "2.2");
-          poly.setAttribute("stroke-linejoin", "round");
-          poly.setAttribute("data-policy", p.name);
-          svg.appendChild(poly);
+    function drawCanvas() {
+      const canvas = document.getElementById("freqCanvas");
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
-          const item = document.createElement("span");
-          item.className = "legend-item";
-          item.innerHTML = `<span class="swatch" style="background:${COLORS[idx % COLORS.length]}"></span>${p.name}`;
-          legend.appendChild(item);
-        });
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = dpr;
+      for (let i = 1; i <= 3; i++) {
+        const y = (h * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
       }
 
-      policies.forEach((p) => {
-        const arr = state.history[p.name] || (state.history[p.name] = []);
-        const hwMax = Math.max(Number(p.hw_max || p.max || 1), 1);
-        const ratio = Math.min(1, Math.max(0, Number(p.cur || 0) / hwMax));
-        arr.push(ratio);
-        if (arr.length > MAX_POINTS) arr.shift();
+      state.policies.forEach((p, idx) => {
+        if (state.hiddenClusters[p.name]) return;
+        const arr = state.history[p.name] || [];
+        if (arr.length < 2) return;
+        const color = COLORS[idx % COLORS.length];
+        const pad = 8 * dpr;
+        const usableH = h - pad * 2;
 
-        const poly = svg.querySelector(`[data-policy="${p.name}"]`);
-        if (poly && arr.length > 1) {
-          const pts = arr.map((r, i) => {
-            const x = (i / (MAX_POINTS - 1)) * 320;
-            const y = 110 - r * 98;
-            return `${x.toFixed(1)},${y.toFixed(1)}`;
-          }).join(" ");
-          poly.setAttribute("points", pts);
-        }
+        ctx.beginPath();
+        arr.forEach((r, i) => {
+          const x = (i / (MAX_PTS - 1)) * w;
+          const y = h - pad - r * usableH;
+          if (i === 0) ctx.moveTo(x, y);
+          else {
+            const px = ((i - 1) / (MAX_PTS - 1)) * w;
+            const py = h - pad - arr[i - 1] * usableH;
+            const cx = (px + x) / 2;
+            ctx.bezierCurveTo(cx, py, cx, y, x, y);
+          }
+        });
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.stroke();
+
+        const lastX = ((arr.length - 1) / (MAX_PTS - 1)) * w;
+        ctx.lineTo(lastX, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, color + "33");
+        grad.addColorStop(1, color + "00");
+        ctx.fillStyle = grad;
+        ctx.fill();
       });
     }
 
-    function renderSnapshot(snap) {
-      state.safemode = Number(snap.safemode || 0);
-      const dev = snap.device || {};
-      document.getElementById("deviceMeta").textContent =
-        `${dev.model || "OnePlus 12"} · Android ${dev.android || "-"} · ${dev.selinux || "-"}`;
-
+    function applyFastTick(d) {
+      state.safemode = Number(d.safemode || 0);
       const pill = document.getElementById("connPill");
       const connText = document.getElementById("connText");
-      if (state.safemode) {
-        pill.className = "pill warn";
-        connText.textContent = "已连接内核";
-      }
+      pill.className = state.safemode ? "pill warn" : "pill";
+      connText.textContent = state.safemode ? "安全模式锁定" : "内核直连";
+      document.getElementById("safeBadgeText").textContent = state.safemode ? "写入已锁定" : "正常可调";
 
-      const maxTemp = (snap.thermals || []).reduce((acc, t) => {
-        const c = t.temp > 1000 ? t.temp / 1000 : t.temp;
-        return Math.max(acc, c);
-      }, 0);
-      document.getElementById("kpiTemp").textContent = maxTemp ? maxTemp.toFixed(1) + " °C" : "-- °C";
-      document.getElementById("kpiSafe").textContent = state.safemode ? "已开启" : "正常";
-      document.getElementById("daemonMeta").textContent = dev.daemons ? `监测到系统守护: ${dev.daemons}` : "无显著冲突守护";
+      const cpuC = d.cpu_temp > 1000 ? d.cpu_temp / 1000 : d.cpu_temp;
+      const battC = d.batt_temp > 1000 ? d.batt_temp / 1000 : d.batt_temp;
+      const cpuTempEl = document.getElementById("kpiCpuTemp");
+      cpuTempEl.textContent = cpuC ? cpuC.toFixed(1) + " °C" : "-- °C";
+      cpuTempEl.style.color = cpuC > 65 ? "var(--err)" : cpuC > 48 ? "var(--warn)" : "var(--ok)";
+      document.getElementById("kpiBattTemp").textContent = `电池 ${battC ? battC.toFixed(1) : "--"} °C`;
 
-      let overrideDetected = false;
-      (snap.policies || []).forEach((p, idx) => {
-        const refs = ensurePolicyCard(p, idx);
-        refs.curEl.textContent = fmtMhz(p.cur);
-        const pct = Math.min(100, Math.round((Number(p.cur || 0) / Math.max(Number(p.hw_max || 1), 1)) * 100));
-        refs.barEl.style.width = pct + "%";
+      const ma = Math.round(Number(d.curr_ua || 0) / 1000);
+      const v = Number(d.volt_uv || 0) / 1000000;
+      const watts = (Math.abs(ma) / 1000) * v;
+      document.getElementById("kpiPower").textContent = watts ? watts.toFixed(2) + " W" : "-- W";
+      document.getElementById("kpiCurr").textContent = ma ? `${ma > 0 ? "+" : ""}${ma} mA` : "-- mA";
 
-        if (!state.interacting) {
-          if (refs.minSel.value !== String(p.min)) refs.minSel.value = String(p.min);
-          if (refs.maxSel.value !== String(p.max)) refs.maxSel.value = String(p.max);
-          if (refs.govSel.value !== String(p.gov)) refs.govSel.value = String(p.gov);
+      document.getElementById("kpiMem").textContent = `内存占用 ${d.mem_pct || 0}%`;
+      document.getElementById("loadMeta").textContent = `1m 负载 ${d.load || "--"}`;
+
+      updateCores(d.stat);
+
+      let rebound = false;
+      (d.policies || []).forEach((p) => {
+        const m = state.monEls[p.name];
+        if (m) {
+          m.cur.textContent = `${fmtGhz(p.cur)} · ${p.gov}`;
+          const r = Math.min(1, Math.max(0, Number(p.cur || 0) / m.hwMax));
+          m.bar.style.transform = `scaleX(${r.toFixed(3)})`;
+          const hist = state.history[p.name];
+          hist.push(r);
+          if (hist.length > MAX_PTS) hist.shift();
         }
-
-        if (state.expectedMax[p.name] && Number(p.max) !== state.expectedMax[p.name]) {
-          overrideDetected = true;
+        const t = state.tuneEls[p.name];
+        if (t) {
+          t.cur.textContent = fmtMhz(p.cur);
+          if (!t.dirty && !state.interacting) {
+            const iMin = t.freqs.indexOf(String(p.min));
+            const iMax = t.freqs.indexOf(String(p.max));
+            if (iMin >= 0) { t.minR.value = iMin; t.minTxt.textContent = fmtMhz(p.min); }
+            if (iMax >= 0) { t.maxR.value = iMax; t.maxTxt.textContent = fmtMhz(p.max); }
+          }
         }
+        if (state.expectedMax[p.name] && Number(p.max) !== state.expectedMax[p.name]) rebound = true;
       });
 
-      if (overrideDetected) {
-        showAlert("ColorOS 系统守护进程覆写了部分频率上限（属于正常温控/系统策略介入），建议配合游戏助手或场景预设使用。");
+      if (d.gpu) {
+        document.getElementById("kpiGpuFreq").textContent = fmtGpu(d.gpu.cur);
+        document.getElementById("gpuTuneCur").textContent = fmtGpu(d.gpu.cur);
+        const parts = (d.gpu.busy || "").trim().split(/\s+/);
+        if (parts.length === 2 && Number(parts[1]) > 0) {
+          const gp = Math.min(100, Math.round((Number(parts[0]) / Number(parts[1])) * 100));
+          document.getElementById("kpiGpuBusy").textContent = `渲染负载 ${gp}%`;
+        }
+      }
+
+      if (rebound) {
+        showAlert("监测到 ColorOS 守护进程动态调整了频率上限，建议切换场景预设或配合游戏助手。");
       } else {
         showAlert("");
       }
 
-      updateSparkline(snap.policies || []);
+      if (state.tab === "monitor") drawCanvas();
+    }
 
-      if (snap.gpu && snap.gpu.supported) {
-        document.getElementById("gpuCard").style.display = "block";
-        document.getElementById("kpiGpu").textContent = fmtGpuMhz(snap.gpu.cur);
-        document.getElementById("gpuCurFreq").textContent = fmtGpuMhz(snap.gpu.cur);
-        if (!state.gpuInitialized) {
-          const gFreqs = (snap.gpu.avail_freqs || "").trim().split(/\s+/).filter(Boolean).sort((a, b) => Number(a) - Number(b));
-          const gGovs = (snap.gpu.avail_govs || "").trim().split(/\s+/).filter(Boolean);
-          const gMin = document.getElementById("gpuMinSel");
-          const gMax = document.getElementById("gpuMaxSel");
-          const gGov = document.getElementById("gpuGovSel");
-          fillSelect(gMin, gFreqs, snap.gpu.min, fmtGpuMhz);
-          fillSelect(gMax, gFreqs, snap.gpu.max, fmtGpuMhz);
-          fillSelect(gGov, gGovs, snap.gpu.gov);
-          [gMin, gMax, gGov].forEach(bindInteractionLock);
-          state.gpuInitialized = true;
-        }
+    async function pollFast(force = false) {
+      if (state.inFlight || ((state.paused || state.interacting || document.hidden) && !force)) return;
+      state.inFlight = true;
+      try {
+        const d = await Bridge.ctl("fast_tick");
+        if (d && d.ok) applyFastTick(d);
+      } catch (_) {
+      } finally {
+        state.inFlight = false;
       }
     }
 
-    async function tick(force = false) {
-      if ((state.paused || state.interacting || document.hidden) && !force) return;
+    function resetTimer() {
+      clearInterval(state.timer);
+      state.timer = setInterval(() => pollFast(false), state.intervalMs);
+    }
+
+    async function bootstrap() {
       try {
-        const snap = await Bridge.ctl("snapshot");
-        if (snap && snap.ok) renderSnapshot(snap);
+        const init = await Bridge.ctl("init");
+        if (!init || !init.ok) throw new Error("INIT_FAILED");
+        state.policies = init.policies || [];
+        const dev = init.device || {};
+        document.getElementById("deviceMeta").textContent = `${dev.model || "OnePlus 12"} · Android ${dev.android || "-"} · ${dev.selinux || "-"}`;
+
+        const dArr = (dev.daemons || "").split(",").filter(Boolean);
+        document.getElementById("daemonCount").textContent = dArr.length ? `${dArr.length} 个守护活跃` : "无冲突守护";
+        const dBox = document.getElementById("daemonTags");
+        dBox.innerHTML = dArr.length ? dArr.map((x) => `<span class="daemon-tag">${x}</span>`).join("") : '<span class="card-meta">未检测到常见限频守护</span>';
+
+        if (init.uclamp_min !== "") document.getElementById("uclampMeta").textContent = `当前 ${init.uclamp_min}%`;
+        if (state.policies[0]?.rate_limit_us) document.getElementById("rateLimitMeta").textContent = `${state.policies[0].rate_limit_us} µs`;
+
+        buildMonitorUI(state.policies);
+        buildTuningUI(state.policies);
+        buildGpuUI(init.gpu);
+        await pollFast(true);
+        resetTimer();
       } catch (e) {
         document.getElementById("connPill").className = "pill err";
-        document.getElementById("connText").textContent = "桥接未就绪";
-        showAlert("无法读取内核节点：请确认模块已在 KernelSU 管理器内启用，并从管理器入口打开 WebUI。(" + e.message + ")", true);
+        document.getElementById("connText").textContent = "未连接";
+        showAlert("请在 KernelSU 管理器内通过模块卡片的 <> 按钮打开本页面。(" + e.message + ")", true);
       }
     }
 
-    document.getElementById("pauseBtn").addEventListener("click", (e) => {
-      state.paused = !state.paused;
-      e.target.textContent = state.paused ? "恢复采样" : "暂停采样";
+    document.querySelectorAll(".dock-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        state.tab = target;
+        document.querySelectorAll(".dock-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + target));
+        if (target === "monitor") drawCanvas();
+      });
     });
 
-    document.querySelectorAll("[data-preset]").forEach((btn) => {
+    document.getElementById("rateBtn").addEventListener("click", (e) => {
+      if (!state.paused && state.intervalMs === 1000) {
+        state.intervalMs = 2000; e.target.textContent = "2.0s 省电"; resetTimer();
+      } else if (!state.paused && state.intervalMs === 2000) {
+        state.paused = true; e.target.textContent = "已暂停";
+      } else {
+        state.paused = false; state.intervalMs = 1000; e.target.textContent = "1.0s 采样"; resetTimer(); pollFast(true);
+      }
+    });
+
+    document.querySelectorAll(".preset-card").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const mode = btn.getAttribute("data-preset");
         if (mode === "lock_max") {
-          const ok = await confirmModal("确认开启全核锁满？", "该模式会把所有 CPU 簇锁定在出厂最高频，可能导致明显发热与高耗电。确定继续吗？");
+          const ok = await confirmModal("确认开启全核锁满？", "所有 CPU 簇将锁定在出厂最高频率，功耗与发热会显著上升。");
           if (!ok) return;
         }
-        btn.disabled = true;
         try {
           const res = await Bridge.ctl(`preset ${mode}`);
           if (res.ok) {
             state.expectedMax = {};
-            showToast("预设模式已生效");
-            await tick(true);
-          } else {
-            showToast("预设失败: " + (res.error || ""));
-          }
-        } catch (e) {
-          showToast("执行异常: " + e.message);
-        } finally {
-          btn.disabled = false;
-        }
+            Object.values(state.tuneEls).forEach((t) => { t.dirty = false; });
+            document.querySelectorAll(".preset-card").forEach((c) => c.classList.toggle("active", c === btn));
+            showToast("场景预设已生效");
+            await pollFast(true);
+          } else showToast("失败: " + (res.error || ""));
+        } catch (e) { showToast("异常: " + e.message); }
       });
     });
 
-    document.getElementById("gpuApplyBtn").addEventListener("click", async () => {
-      const minV = document.getElementById("gpuMinSel").value;
-      const maxV = document.getElementById("gpuMaxSel").value;
-      const govV = document.getElementById("gpuGovSel").value;
-      if (Number(minV) > Number(maxV)) {
-        showToast("GPU 最小频率不能高于最大频率");
-        return;
-      }
-      try {
-        const res = await Bridge.ctl(`set_gpu ${minV} ${maxV} ${govV}`);
-        if (res.ok) {
-          showToast("GPU 参数已应用");
-          await tick(true);
-        } else {
-          showToast("失败: " + (res.error || ""));
-        }
-      } catch (e) {
-        showToast("异常: " + e.message);
-      }
+    document.querySelectorAll("[data-rl]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const v = b.getAttribute("data-rl");
+        try {
+          const res = await Bridge.ctl(`set_ratelimit ${v}`);
+          if (res.ok) {
+            document.getElementById("rateLimitMeta").textContent = `${v} µs`;
+            document.querySelectorAll("[data-rl]").forEach((x) => x.classList.toggle("active", x === b));
+            showToast(`响应延迟已设为 ${v}µs`);
+          } else showToast("失败: " + (res.error || ""));
+        } catch (e) { showToast("异常: " + e.message); }
+      });
+    });
+
+    document.querySelectorAll("[data-uc]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const v = b.getAttribute("data-uc");
+        try {
+          const res = await Bridge.ctl(`set_uclamp ${v}`);
+          if (res.ok) {
+            document.getElementById("uclampMeta").textContent = `当前 ${v}%`;
+            document.querySelectorAll("[data-uc]").forEach((x) => x.classList.toggle("active", x === b));
+            showToast(`前台算力保底已设为 ${v}%`);
+          } else showToast("失败: " + (res.error || ""));
+        } catch (e) { showToast("异常: " + e.message); }
+      });
     });
 
     document.getElementById("resetBtn").addEventListener("click", async () => {
-      const ok = await confirmModal("恢复原厂默认设置？", "将把所有 CPU 与 GPU 频率和调度器还原为安装前备份的初始状态，不会影响系统其他数据。");
-      if (!ok) return;
+      if (!(await confirmModal("恢复出厂默认？", "将还原所有 CPU/GPU 频率、调度器与 Uclamp 到安装前初始状态。"))) return;
       try {
         const res = await Bridge.ctl("reset");
         if (res.ok) {
           state.expectedMax = {};
+          Object.values(state.tuneEls).forEach((t) => { t.dirty = false; });
           showToast("已恢复出厂默认设置");
-          await tick(true);
-        } else {
-          showToast("还原失败: " + (res.error || ""));
+          await pollFast(true);
         }
-      } catch (e) {
-        showToast("异常: " + e.message);
-      }
+      } catch (e) { showToast("异常: " + e.message); }
     });
 
     document.getElementById("safeModeBtn").addEventListener("click", async () => {
       const next = state.safemode ? "off" : "on";
-      if (next === "on") {
-        const ok = await confirmModal("开启安全模式？", "开启后会立即还原所有原厂频率，并锁定全部调频写入功能直到你手动关闭。");
-        if (!ok) return;
-      }
+      if (next === "on" && !(await confirmModal("开启安全模式？", "开启后将立即还原原厂频率并锁死全部写入操作。"))) return;
       try {
         const res = await Bridge.ctl(`safemode ${next}`);
-        if (res.ok) {
-          showToast(next === "on" ? "安全模式已开启" : "安全模式已关闭");
-          await tick(true);
-        }
-      } catch (e) {
-        showToast("异常: " + e.message);
-      }
+        if (res.ok) { showToast(next === "on" ? "安全模式已开启" : "安全模式已关闭"); await pollFast(true); }
+      } catch (e) { showToast("异常: " + e.message); }
+    });
+
+    document.getElementById("refreshLogBtn").addEventListener("click", async () => {
+      const r = await Bridge.raw("logs");
+      document.getElementById("logBox").textContent = r.stdout || r.stderr || "暂无日志";
     });
 
     document.getElementById("diagBtn").addEventListener("click", async () => {
-      try {
-        const res = await Bridge.exec(`sh ${MOD_CTL} diag`);
-        const text = res.stdout || res.stderr || "无输出";
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast("诊断报告已复制到剪贴板");
-        } catch (_) {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
-          showToast("诊断报告已复制（兼容模式）");
-        }
-      } catch (e) {
-        showToast("导出失败: " + e.message);
+      const r = await Bridge.raw("diag");
+      const txt = r.stdout || r.stderr || "";
+      try { await navigator.clipboard.writeText(txt); showToast("诊断报告已复制"); }
+      catch (_) {
+        const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta);
+        ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+        showToast("诊断报告已复制（兼容模式）");
       }
     });
 
-    tick(true);
-    setInterval(() => tick(false), 1200);
+    bootstrap();
   </script>
 </body>
 </html>
