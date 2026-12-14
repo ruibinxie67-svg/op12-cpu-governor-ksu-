@@ -1,0 +1,39 @@
+name: Build KernelSU Module
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate module structure and shell scripts
+        run: |
+          test -f module.prop || (echo "Missing module.prop" && exit 1)
+          if ls *.sh 1>/dev/null 2>&1; then
+            shellcheck -s sh *.sh
+          fi
+
+      - name: Package KernelSU module ZIP
+        run: |
+          mkdir -p dist
+          zip -r dist/op12-cpu-governor.zip . \
+            -x ".git/*" \
+            -x ".github/*" \
+            -x "dist/*" \
+            -x "README.md"
+          ls -lh dist/op12-cpu-governor.zip
+
+      - name: Upload module ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: op12-cpu-governor-zip
+          path: dist/op12-cpu-governor.zip
+          retention-days: 30
