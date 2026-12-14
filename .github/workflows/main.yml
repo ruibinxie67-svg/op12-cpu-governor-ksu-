@@ -10,19 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify required files exist
+      - name: Normalize and Package ZIP
         run: |
-          test -f module.prop
-          test -f customize.sh
-          test -f action.sh
-          test -f uninstall.sh
-          test -f bin/op12_ctl.sh
-          test -f webroot/index.html
-      - name: Package ZIP cleanly
-        run: |
-          mkdir -p dist
-          zip -r dist/op12-cpu-governor.zip module.prop customize.sh action.sh uninstall.sh bin webroot
-          unzip -l dist/op12-cpu-governor.zip
+          mkdir -p build_pkg/bin build_pkg/webroot dist
+          for f in module.prop customize.sh action.sh uninstall.sh; do
+            src="$(find . -maxdepth 2 -type f -name "*$f*" | head -n1)"
+            test -n "$src" || { echo "MISSING: $f"; ls -la; exit 1; }
+            cp "$src" "build_pkg/$f"
+          done
+          src_ctl="$(find . -maxdepth 3 -type f -name "*op12_ctl.sh*" | head -n1)"
+          test -n "$src_ctl" || { echo "MISSING: op12_ctl.sh"; find . -maxdepth 3; exit 1; }
+          cp "$src_ctl" build_pkg/bin/op12_ctl.sh
+
+          src_idx="$(find . -maxdepth 3 -type f -name "*index.html*" | head -n1)"
+          test -n "$src_idx" || { echo "MISSING: index.html"; find . -maxdepth 3; exit 1; }
+          cp "$src_idx" build_pkg/webroot/index.html
+
+          cd build_pkg
+          zip -r ../dist/op12-cpu-governor.zip module.prop customize.sh action.sh uninstall.sh bin webroot
+          unzip -l ../dist/op12-cpu-governor.zip
       - uses: actions/upload-artifact@v4
         with:
           name: op12-cpu-governor-zip
