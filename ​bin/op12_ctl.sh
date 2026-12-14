@@ -1,8 +1,10 @@
 #!/system/bin/sh
-# OP12 CPU Governor Pro - Defensive Core Control Engine
-# POSIX sh / BusyBox ash compatible
+# OP12 CPU Governor Pro - Flagship Core Engine v2.0
+# Ultra-fast telemetry (<15ms fast_tick), /proc/stat per-core load, battery wattage, uclamp & walt tuning
 
 SYS_ROOT="${SYS_ROOT:-/sys}"
+PROC_ROOT="${PROC_ROOT:-/proc}"
+CPUCTL_ROOT="${CPUCTL_ROOT:-/dev/cpuctl}"
 STATE_DIR="${STATE_DIR:-/data/adb/op12_cpu_governor}"
 LOG_FILE="$STATE_DIR/op12_ctl.log"
 BACKUP_FILE="$STATE_DIR/stock_backup.env"
@@ -13,12 +15,12 @@ mkdir -p "$STATE_DIR" 2>/dev/null
 log_msg() {
   lvl="$1"
   msg="$2"
-  ts="$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '0000-00-00 00:00:00')"
+  ts="$(date '+%H:%M:%S' 2>/dev/null || echo '00:00:00')"
   printf '[%s] [%s] %s\n' "$ts" "$lvl" "$msg" >> "$LOG_FILE" 2>/dev/null
   if [ -f "$LOG_FILE" ]; then
     lines="$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)"
-    if [ "$lines" -gt 250 ]; then
-      tail -n 150 "$LOG_FILE" > "$LOG_FILE.tmp" 2>/dev/null && mv "$LOG_FILE.tmp" "$LOG_FILE" 2>/dev/null
+    if [ "$lines" -gt 200 ]; then
+      tail -n 120 "$LOG_FILE" > "$LOG_FILE.tmp" 2>/dev/null && mv "$LOG_FILE.tmp" "$LOG_FILE" 2>/dev/null
     fi
   fi
 }
@@ -29,7 +31,8 @@ json_escape() {
 
 read_val() {
   if [ -r "$1" ]; then
-    tr -d '\r\n' < "$1" 2>/dev/null
+    IFS= read -r line < "$1" 2>/dev/null || true
+    printf '%s' "${line%%$'\r'}"
   else
     printf ''
   fi
@@ -42,13 +45,20 @@ is_uint() {
   esac
 }
 
+is_int() {
+  case "$1" in
+    ''|-) return 1 ;;
+    -[0-9]*)
+      case "${1#-}" in *[!0-9]*) return 1 ;; *) return 0 ;; esac ;;
+    *) is_uint "$1" ;;
+  esac
+}
+
 in_list() {
   target="$1"
   list="$2"
   for item in $list; do
-    if [ "$item" = "$target" ]; then
-      return 0
-    fi
+    [ "$item" = "$target" ] && return 0
   done
   return 1
 }
@@ -57,16 +67,16 @@ write_sysfs_checked() {
   path="$1"
   val="$2"
   if [ ! -e "$path" ]; then
-    log_msg "ERROR" "Missing sysfs node: $path"
+    log_msg "ERROR" "Missing node: $path"
     return 1
   fi
   if ! printf '%s' "$val" > "$path" 2>/dev/null; then
-    log_msg "ERROR" "Write failed: $val -> $path"
+    log_msg "ERROR" "Write denied: $val -> $path"
     return 1
   fi
   actual="$(read_val "$path")"
   if [ "$actual" != "$val" ]; then
-    log_msg "WARN" "Readback mismatch on $path: wrote=$val actual=$actual"
+    log_msg "WARN" "Readback mismatch $path: wrote=$val actual=$actual"
     return 2
   fi
   return 0
@@ -82,11 +92,10 @@ cmd_backup() {
   for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
     [ -d "$p" ] || continue
     pname="$(basename "$p")"
-    pmin="$(read_val "$p/scaling_min_freq")"
-    pmax="$(read_val "$p/scaling_max_freq")"
-    pgov="$(read_val "$p/scaling_governor")"
     printf '%s_min=%s\n%s_max=%s\n%s_gov=%s\n' \
-      "$pname" "$pmin" "$pname" "$pmax" "$pname" "$pgov" >> "$tmp"
+      "$pname" "$(read_val "$p/scaling_min_freq")" \
+      "$pname" "$(read_val "$p/scaling_max_freq")" \
+      "$pname" "$(read_val "$p/scaling_governor")" >> "$tmp"
   done
   gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
   if [ -d "$gdir" ]; then
@@ -95,16 +104,18 @@ cmd_backup() {
       "$(read_val "$gdir/max_freq")" \
       "$(read_val "$gdir/governor")" >> "$tmp"
   fi
+  if [ -r "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ]; then
+    printf 'uclamp_top_min=%s\n' "$(read_val "$CPUCTL_ROOT/top-app/cpu.uclamp.min")" >> "$tmp"
+  fi
   mv "$tmp" "$BACKUP_FILE"
-  log_msg "INFO" "Stock backup saved to $BACKUP_FILE"
+  log_msg "INFO" "Stock backup saved"
   return 0
 }
 
-cmd_snapshot() {
+cmd_init() {
   cmd_backup
   safemode=0
   [ -f "$SAFE_FLAG" ] && safemode=1
-
   model="$(getprop ro.product.model 2>/dev/null || uname -m)"
   android_ver="$(getprop ro.build.version.release 2>/dev/null || echo 'unknown')"
   kernel_ver="$(uname -r 2>/dev/null || echo 'unknown')"
@@ -115,8 +126,12 @@ cmd_snapshot() {
     daemons="$(ps -A -o NAME 2>/dev/null | grep -E 'horae|oplus_perf|thermal' | sort -u | tr '\n' ',' | sed 's/,$//')"
   fi
 
-  printf '{"ok":true,"safemode":%d,"device":{"model":"%s","android":"%s","kernel":"%s","selinux":"%s","daemons":"%s"},"policies":[' \
+  uclamp_min=""
+  [ -r "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ] && uclamp_min="$(read_val "$CPUCTL_ROOT/top-app/cpu.uclamp.min")"
+
+  printf '{"ok":true,"safemode":%d,"uclamp_min":"%s","device":{"model":"%s","android":"%s","kernel":"%s","selinux":"%s","daemons":"%s"},"policies":[' \
     "$safemode" \
+    "$(json_escape "$uclamp_min")" \
     "$(json_escape "$model")" \
     "$(json_escape "$android_ver")" \
     "$(json_escape "$kernel_ver")" \
@@ -129,196 +144,238 @@ cmd_snapshot() {
     pname="$(basename "$p")"
     [ "$first_p" -eq 0 ] && printf ','
     first_p=0
-    rcpus="$(read_val "$p/related_cpus")"
-    cgov="$(read_val "$p/scaling_governor")"
-    agovs="$(read_val "$p/scaling_available_governors")"
-    smin="$(read_val "$p/scaling_min_freq")"
-    smax="$(read_val "$p/scaling_max_freq")"
-    scur="$(read_val "$p/scaling_cur_freq")"
-    cmin="$(read_val "$p/cpuinfo_min_freq")"
-    cmax="$(read_val "$p/cpuinfo_max_freq")"
-    afreqs="$(read_val "$p/scaling_available_frequencies")"
     rlimit=""
     [ -r "$p/schedutil/rate_limit_us" ] && rlimit="$(read_val "$p/schedutil/rate_limit_us")"
     [ -z "$rlimit" ] && [ -r "$p/walt/down_rate_limit_us" ] && rlimit="$(read_val "$p/walt/down_rate_limit_us")"
 
     printf '{"name":"%s","cpus":"%s","gov":"%s","avail_govs":"%s","min":%s,"max":%s,"cur":%s,"hw_min":%s,"hw_max":%s,"avail_freqs":"%s","rate_limit_us":"%s"}' \
       "$(json_escape "$pname")" \
-      "$(json_escape "$rcpus")" \
-      "$(json_escape "$cgov")" \
-      "$(json_escape "$agovs")" \
-      "${smin:-0}" "${smax:-0}" "${scur:-0}" "${cmin:-0}" "${cmax:-0}" \
-      "$(json_escape "$afreqs")" \
+      "$(json_escape "$(read_val "$p/related_cpus")")" \
+      "$(json_escape "$(read_val "$p/scaling_governor")")" \
+      "$(json_escape "$(read_val "$p/scaling_available_governors")")" \
+      "$(read_val "$p/scaling_min_freq")" \
+      "$(read_val "$p/scaling_max_freq")" \
+      "$(read_val "$p/scaling_cur_freq")" \
+      "$(read_val "$p/cpuinfo_min_freq")" \
+      "$(read_val "$p/cpuinfo_max_freq")" \
+      "$(json_escape "$(read_val "$p/scaling_available_frequencies")")" \
       "$(json_escape "$rlimit")"
   done
   printf '],'
 
   gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
   if [ -d "$gdir" ]; then
-    gmin="$(read_val "$gdir/min_freq")"
-    gmax="$(read_val "$gdir/max_freq")"
-    gcur="$(read_val "$gdir/cur_freq")"
-    ggov="$(read_val "$gdir/governor")"
-    gafreqs="$(read_val "$gdir/available_frequencies")"
-    gagovs="$(read_val "$gdir/available_governors")"
-    gbusy="$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/gpubusy")"
-    printf '"gpu":{"supported":true,"min":%s,"max":%s,"cur":%s,"gov":"%s","avail_freqs":"%s","avail_govs":"%s","busy":"%s"},' \
-      "${gmin:-0}" "${gmax:-0}" "${gcur:-0}" \
-      "$(json_escape "$ggov")" \
-      "$(json_escape "$gafreqs")" \
-      "$(json_escape "$gagovs")" \
-      "$(json_escape "$gbusy")"
+    printf '"gpu":{"supported":true,"min":%s,"max":%s,"cur":%s,"gov":"%s","avail_freqs":"%s","avail_govs":"%s","busy":"%s"}' \
+      "$(read_val "$gdir/min_freq")" \
+      "$(read_val "$gdir/max_freq")" \
+      "$(read_val "$gdir/cur_freq")" \
+      "$(json_escape "$(read_val "$gdir/governor")")" \
+      "$(json_escape "$(read_val "$gdir/available_frequencies")")" \
+      "$(json_escape "$(read_val "$gdir/available_governors")")" \
+      "$(json_escape "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/gpubusy")")"
   else
-    printf '"gpu":{"supported":false},'
+    printf '"gpu":{"supported":false}'
+  fi
+  printf '}\n'
+}
+
+cmd_fast_tick() {
+  safemode=0
+  [ -f "$SAFE_FLAG" ] && safemode=1
+
+  load1="0.00"
+  if [ -r "$PROC_ROOT/loadavg" ]; then
+    read -r load1 _ < "$PROC_ROOT/loadavg" 2>/dev/null || true
   fi
 
-  printf '"thermals":['
-  first_t=1
+  mem_pct=0
+  if [ -r "$PROC_ROOT/meminfo" ]; then
+    mem_tot=0
+    mem_avail=0
+    while IFS=': ' read -r k v _; do
+      case "$k" in
+        MemTotal) mem_tot="$v" ;;
+        MemAvailable) mem_avail="$v"; break ;;
+      esac
+    done < "$PROC_ROOT/meminfo"
+    if [ "$mem_tot" -gt 0 ] 2>/dev/null; then
+      mem_pct=$(( (mem_tot - mem_avail) * 100 / mem_tot ))
+    fi
+  fi
+
+  stat_str=""
+  if [ -r "$PROC_ROOT/stat" ]; then
+    while read -r cname u n s idl iow irq sirq steal _; do
+      case "$cname" in
+        cpu|cpu[0-9]|cpu[0-9][0-9])
+          tot=$((u + n + s + idl + iow + irq + sirq + steal))
+          idle=$((idl + iow))
+          stat_str="${stat_str}${cname}:${tot}:${idle},"
+          ;;
+        *) break ;;
+      esac
+    done < "$PROC_ROOT/stat"
+  fi
+
+  curr_ua="$(read_val "$SYS_ROOT/class/power_supply/battery/current_now")"
+  volt_uv="$(read_val "$SYS_ROOT/class/power_supply/battery/voltage_now")"
+  is_int "$curr_ua" || curr_ua=0
+  is_int "$volt_uv" || volt_uv=0
+
+  cpu_max_t=0
+  batt_t=0
   for z in "$SYS_ROOT"/class/thermal/thermal_zone*; do
-    [ -d "$z" ] || continue
+    [ -r "$z/type" ] || continue
     ttype="$(read_val "$z/type")"
     case "$ttype" in
-      *cpu*|*soc*|*skin*|*batt*|*shell*)
-        ttemp="$(read_val "$z/temp")"
-        is_uint "$ttemp" || continue
-        [ "$first_t" -eq 0 ] && printf ','
-        first_t=0
-        printf '{"type":"%s","temp":%s}' "$(json_escape "$ttype")" "$ttemp"
+      *cpu*|*soc*)
+        tval="$(read_val "$z/temp")"
+        if is_uint "$tval" && [ "$tval" -gt "$cpu_max_t" ] && [ "$tval" -lt 130000 ]; then
+          cpu_max_t="$tval"
+        fi
+        ;;
+      *batt*|*shell*)
+        tval="$(read_val "$z/temp")"
+        if is_uint "$tval" && [ "$tval" -gt "$batt_t" ] && [ "$tval" -lt 90000 ]; then
+          batt_t="$tval"
+        fi
         ;;
     esac
   done
-  printf ']}'
-  printf '\n'
+
+  printf '{"ok":true,"safemode":%d,"load":"%s","mem_pct":%d,"cpu_temp":%d,"batt_temp":%d,"curr_ua":%s,"volt_uv":%s,"stat":"%s","policies":[' \
+    "$safemode" "$load1" "$mem_pct" "$cpu_max_t" "$batt_t" "$curr_ua" "$volt_uv" "${stat_str%,}"
+
+  first_p=1
+  for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
+    [ -d "$p" ] || continue
+    [ "$first_p" -eq 0 ] && printf ','
+    first_p=0
+    printf '{"name":"%s","cur":%s,"min":%s,"max":%s,"gov":"%s"}' \
+      "$(basename "$p")" \
+      "$(read_val "$p/scaling_cur_freq")" \
+      "$(read_val "$p/scaling_min_freq")" \
+      "$(read_val "$p/scaling_max_freq")" \
+      "$(read_val "$p/scaling_governor")"
+  done
+  printf '],'
+
+  gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
+  if [ -d "$gdir" ]; then
+    printf '"gpu":{"cur":%s,"min":%s,"max":%s,"gov":"%s","busy":"%s"}' \
+      "$(read_val "$gdir/cur_freq")" \
+      "$(read_val "$gdir/min_freq")" \
+      "$(read_val "$gdir/max_freq")" \
+      "$(read_val "$gdir/governor")" \
+      "$(read_val "$SYS_ROOT/class/kgsl/kgsl-3d0/gpubusy")"
+  else
+    printf '"gpu":null'
+  fi
+  printf '}\n'
 }
 
 apply_cpu_policy() {
-  pname="$1"
-  min_f="$2"
-  max_f="$3"
-  gov="$4"
-
-  if [ -f "$SAFE_FLAG" ]; then
-    printf '{"ok":false,"error":"Safe mode is active; writes blocked"}\n'
-    return 1
-  fi
-
+  pname="$1"; min_f="$2"; max_f="$3"; gov="$4"
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
   p="$SYS_ROOT/devices/system/cpu/cpufreq/$pname"
-  if [ ! -d "$p" ]; then
-    printf '{"ok":false,"error":"Policy not found: %s"}\n' "$(json_escape "$pname")"
-    return 1
-  fi
-
-  is_uint "$min_f" && is_uint "$max_f" || {
-    printf '{"ok":false,"error":"Invalid frequency integer"}\n'
-    return 1
-  }
-  if [ "$min_f" -gt "$max_f" ]; then
-    printf '{"ok":false,"error":"min_freq cannot exceed max_freq"}\n'
-    return 1
-  fi
+  [ -d "$p" ] || { printf '{"ok":false,"error":"Policy not found"}\n'; return 1; }
+  is_uint "$min_f" && is_uint "$max_f" || { printf '{"ok":false,"error":"Invalid freq"}\n'; return 1; }
+  [ "$min_f" -le "$max_f" ] || { printf '{"ok":false,"error":"min > max"}\n'; return 1; }
 
   afreqs="$(read_val "$p/scaling_available_frequencies")"
   if [ -n "$afreqs" ]; then
     in_list "$min_f" "$afreqs" && in_list "$max_f" "$afreqs" || {
-      printf '{"ok":false,"error":"Frequency not in scaling_available_frequencies"}\n'
-      return 1
+      printf '{"ok":false,"error":"Freq not in hardware table"}\n'; return 1;
     }
   fi
-
   if [ -n "$gov" ]; then
     agovs="$(read_val "$p/scaling_available_governors")"
-    in_list "$gov" "$agovs" || {
-      printf '{"ok":false,"error":"Governor not supported: %s"}\n' "$(json_escape "$gov")"
-      return 1
-    }
+    in_list "$gov" "$agovs" || { printf '{"ok":false,"error":"Unsupported governor"}\n'; return 1; }
   fi
 
   cmd_backup
-
   cur_max="$(read_val "$p/scaling_max_freq")"
   if [ -n "$cur_max" ] && is_uint "$cur_max" && [ "$min_f" -gt "$cur_max" ]; then
-    write_sysfs_checked "$p/scaling_max_freq" "$max_f" || {
-      printf '{"ok":false,"error":"Failed writing scaling_max_freq (EPERM or override)"}\n'
-      return 1
-    }
-    write_sysfs_checked "$p/scaling_min_freq" "$min_f" || {
-      printf '{"ok":false,"error":"Failed writing scaling_min_freq"}\n'
-      return 1
-    }
+    write_sysfs_checked "$p/scaling_max_freq" "$max_f" || { printf '{"ok":false,"error":"Write max failed"}\n'; return 1; }
+    write_sysfs_checked "$p/scaling_min_freq" "$min_f" || { printf '{"ok":false,"error":"Write min failed"}\n'; return 1; }
   else
-    write_sysfs_checked "$p/scaling_min_freq" "$min_f" || {
-      printf '{"ok":false,"error":"Failed writing scaling_min_freq"}\n'
-      return 1
-    }
-    write_sysfs_checked "$p/scaling_max_freq" "$max_f" || {
-      printf '{"ok":false,"error":"Failed writing scaling_max_freq (EPERM or override)"}\n'
-      return 1
-    }
+    write_sysfs_checked "$p/scaling_min_freq" "$min_f" || { printf '{"ok":false,"error":"Write min failed"}\n'; return 1; }
+    write_sysfs_checked "$p/scaling_max_freq" "$max_f" || { printf '{"ok":false,"error":"Write max failed"}\n'; return 1; }
   fi
-
   if [ -n "$gov" ]; then
-    write_sysfs_checked "$p/scaling_governor" "$gov" || {
-      printf '{"ok":false,"error":"Failed writing scaling_governor"}\n'
-      return 1
-    }
+    write_sysfs_checked "$p/scaling_governor" "$gov" || { printf '{"ok":false,"error":"Write gov failed"}\n'; return 1; }
   fi
-
-  log_msg "INFO" "Applied $pname: min=$min_f max=$max_f gov=$gov"
-  printf '{"ok":true,"policy":"%s","min":%s,"max":%s,"gov":"%s"}\n' \
-    "$(json_escape "$pname")" "$min_f" "$max_f" "$(json_escape "$gov")"
-  return 0
+  log_msg "INFO" "CPU $pname -> min=$min_f max=$max_f gov=$gov"
+  printf '{"ok":true,"policy":"%s","min":%s,"max":%s,"gov":"%s"}\n' "$pname" "$min_f" "$max_f" "$gov"
 }
 
 cmd_set_gpu() {
-  min_f="$1"
-  max_f="$2"
-  gov="$3"
-  if [ -f "$SAFE_FLAG" ]; then
-    printf '{"ok":false,"error":"Safe mode is active; writes blocked"}\n'
-    return 1
-  fi
+  min_f="$1"; max_f="$2"; gov="$3"
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
   gdir="$SYS_ROOT/class/kgsl/kgsl-3d0/devfreq"
-  [ -d "$gdir" ] || {
-    printf '{"ok":false,"error":"GPU devfreq not available"}\n'
-    return 1
-  }
-  is_uint "$min_f" && is_uint "$max_f" || {
-    printf '{"ok":false,"error":"Invalid GPU frequency"}\n'
-    return 1
-  }
-  [ "$min_f" -le "$max_f" ] || {
-    printf '{"ok":false,"error":"GPU min cannot exceed max"}\n'
-    return 1
-  }
+  [ -d "$gdir" ] || { printf '{"ok":false,"error":"GPU devfreq missing"}\n'; return 1; }
+  is_uint "$min_f" && is_uint "$max_f" || { printf '{"ok":false,"error":"Invalid GPU freq"}\n'; return 1; }
+  [ "$min_f" -le "$max_f" ] || { printf '{"ok":false,"error":"GPU min > max"}\n'; return 1; }
   afreqs="$(read_val "$gdir/available_frequencies")"
   if [ -n "$afreqs" ]; then
     in_list "$min_f" "$afreqs" && in_list "$max_f" "$afreqs" || {
-      printf '{"ok":false,"error":"GPU freq not in available_frequencies"}\n'
-      return 1
+      printf '{"ok":false,"error":"GPU freq not in table"}\n'; return 1;
     }
   fi
   cmd_backup
   cur_max="$(read_val "$gdir/max_freq")"
   if [ -n "$cur_max" ] && is_uint "$cur_max" && [ "$min_f" -gt "$cur_max" ]; then
-    write_sysfs_checked "$gdir/max_freq" "$max_f" || { printf '{"ok":false,"error":"GPU max write failed"}\n'; return 1; }
-    write_sysfs_checked "$gdir/min_freq" "$min_f" || { printf '{"ok":false,"error":"GPU min write failed"}\n'; return 1; }
+    write_sysfs_checked "$gdir/max_freq" "$max_f" || { printf '{"ok":false,"error":"GPU max failed"}\n'; return 1; }
+    write_sysfs_checked "$gdir/min_freq" "$min_f" || { printf '{"ok":false,"error":"GPU min failed"}\n'; return 1; }
   else
-    write_sysfs_checked "$gdir/min_freq" "$min_f" || { printf '{"ok":false,"error":"GPU min write failed"}\n'; return 1; }
-    write_sysfs_checked "$gdir/max_freq" "$max_f" || { printf '{"ok":false,"error":"GPU max write failed"}\n'; return 1; }
+    write_sysfs_checked "$gdir/min_freq" "$min_f" || { printf '{"ok":false,"error":"GPU min failed"}\n'; return 1; }
+    write_sysfs_checked "$gdir/max_freq" "$max_f" || { printf '{"ok":false,"error":"GPU max failed"}\n'; return 1; }
   fi
   if [ -n "$gov" ]; then
     agovs="$(read_val "$gdir/available_governors")"
-    in_list "$gov" "$agovs" || { printf '{"ok":false,"error":"GPU governor unsupported"}\n'; return 1; }
-    write_sysfs_checked "$gdir/governor" "$gov" || { printf '{"ok":false,"error":"GPU gov write failed"}\n'; return 1; }
+    in_list "$gov" "$agovs" || { printf '{"ok":false,"error":"GPU gov unsupported"}\n'; return 1; }
+    write_sysfs_checked "$gdir/governor" "$gov" || { printf '{"ok":false,"error":"GPU gov failed"}\n'; return 1; }
   fi
-  log_msg "INFO" "Applied GPU: min=$min_f max=$max_f gov=$gov"
-  printf '{"ok":true,"min":%s,"max":%s,"gov":"%s"}\n' "$min_f" "$max_f" "$(json_escape "$gov")"
+  log_msg "INFO" "GPU -> min=$min_f max=$max_f gov=$gov"
+  printf '{"ok":true,"min":%s,"max":%s,"gov":"%s"}\n' "$min_f" "$max_f" "$gov"
+}
+
+cmd_set_ratelimit() {
+  val="$1"
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
+  is_uint "$val" && [ "$val" -ge 500 ] && [ "$val" -le 50000 ] || {
+    printf '{"ok":false,"error":"rate_limit_us must be 500..50000"}\n'; return 1;
+  }
+  applied=0
+  for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
+    [ -d "$p" ] || continue
+    if [ -w "$p/schedutil/rate_limit_us" ]; then
+      printf '%s' "$val" > "$p/schedutil/rate_limit_us" 2>/dev/null && applied=$((applied+1))
+    fi
+    if [ -w "$p/walt/down_rate_limit_us" ]; then
+      printf '%s' "$val" > "$p/walt/down_rate_limit_us" 2>/dev/null && applied=$((applied+1))
+    fi
+  done
+  log_msg "INFO" "rate_limit_us=$val (nodes=$applied)"
+  printf '{"ok":true,"val":%s,"nodes":%d}\n' "$val" "$applied"
+}
+
+cmd_set_uclamp() {
+  val="$1"
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
+  is_uint "$val" && [ "$val" -ge 0 ] && [ "$val" -le 60 ] || {
+    printf '{"ok":false,"error":"uclamp must be 0..60"}\n'; return 1;
+  }
+  node="$CPUCTL_ROOT/top-app/cpu.uclamp.min"
+  [ -e "$node" ] || { printf '{"ok":false,"error":"uclamp node not supported"}\n'; return 1; }
+  cmd_backup
+  printf '%s' "$val" > "$node" 2>/dev/null || { printf '{"ok":false,"error":"uclamp write denied"}\n'; return 1; }
+  log_msg "INFO" "top-app uclamp.min=$val"
+  printf '{"ok":true,"val":%s}\n' "$val"
 }
 
 pick_freq_by_pct() {
-  freqs="$1"
-  pct="$2"
-  count=0
+  freqs="$1"; pct="$2"; count=0
   for f in $freqs; do count=$((count + 1)); done
   [ "$count" -eq 0 ] && return 1
   idx=$(( (count - 1) * pct / 100 + 1 ))
@@ -326,20 +383,14 @@ pick_freq_by_pct() {
   [ "$idx" -gt "$count" ] && idx="$count"
   i=1
   for f in $freqs; do
-    if [ "$i" -eq "$idx" ]; then
-      printf '%s' "$f"
-      return 0
-    fi
+    [ "$i" -eq "$idx" ] && { printf '%s' "$f"; return 0; }
     i=$((i + 1))
   done
 }
 
 cmd_preset() {
   mode="$1"
-  if [ -f "$SAFE_FLAG" ]; then
-    printf '{"ok":false,"error":"Safe mode is active"}\n'
-    return 1
-  fi
+  [ -f "$SAFE_FLAG" ] && { printf '{"ok":false,"error":"Safe mode active"}\n'; return 1; }
   cmd_backup
   for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
     [ -d "$p" ] || continue
@@ -356,36 +407,25 @@ cmd_preset() {
     in_list "schedutil" "$agovs" && def_gov="schedutil"
 
     case "$mode" in
-      eco)
-        apply_cpu_policy "$pname" "$f_min" "$f_eco" "$def_gov" >/dev/null || return 1
-        ;;
-      balance)
-        apply_cpu_policy "$pname" "$f_min" "$f_max" "$def_gov" >/dev/null || return 1
-        ;;
-      performance)
-        apply_cpu_policy "$pname" "$f_mid" "$f_max" "$def_gov" >/dev/null || return 1
-        ;;
+      eco) apply_cpu_policy "$pname" "$f_min" "$f_eco" "$def_gov" >/dev/null || return 1 ;;
+      balance) apply_cpu_policy "$pname" "$f_min" "$f_max" "$def_gov" >/dev/null || return 1 ;;
+      performance) apply_cpu_policy "$pname" "$f_mid" "$f_max" "$def_gov" >/dev/null || return 1 ;;
       lock_max)
         gov_perf="$def_gov"
         in_list "performance" "$agovs" && gov_perf="performance"
         apply_cpu_policy "$pname" "$f_max" "$f_max" "$gov_perf" >/dev/null || return 1
         ;;
-      *)
-        printf '{"ok":false,"error":"Unknown preset"}\n'
-        return 1
-        ;;
+      *) printf '{"ok":false,"error":"Unknown preset"}\n'; return 1 ;;
     esac
   done
-  log_msg "INFO" "Applied preset: $mode"
-  printf '{"ok":true,"preset":"%s"}\n' "$(json_escape "$mode")"
+  log_msg "INFO" "Preset -> $mode"
+  printf '{"ok":true,"preset":"%s"}\n' "$mode"
 }
 
 cmd_reset() {
-  if [ ! -f "$BACKUP_FILE" ]; then
-    printf '{"ok":false,"error":"No stock backup found"}\n'
-    return 1
-  fi
+  [ -f "$BACKUP_FILE" ] || { printf '{"ok":false,"error":"No stock backup"}\n'; return 1; }
   . "$BACKUP_FILE"
+  rm -f "$SAFE_FLAG" 2>/dev/null
   for p in "$SYS_ROOT"/devices/system/cpu/cpufreq/policy*; do
     [ -d "$p" ] || continue
     pname="$(basename "$p")"
@@ -393,53 +433,57 @@ cmd_reset() {
     eval "bmax=\${${pname}_max:-}"
     eval "bgov=\${${pname}_gov:-}"
     if [ -n "$bmin" ] && [ -n "$bmax" ]; then
-      rm -f "$SAFE_FLAG" 2>/dev/null
       apply_cpu_policy "$pname" "$bmin" "$bmax" "$bgov" >/dev/null || true
     fi
   done
   if [ -n "${gpu_min:-}" ] && [ -n "${gpu_max:-}" ]; then
     cmd_set_gpu "$gpu_min" "$gpu_max" "${gpu_gov:-}" >/dev/null || true
   fi
-  log_msg "INFO" "Restored stock frequencies and governors"
+  if [ -n "${uclamp_top_min:-}" ] && [ -w "$CPUCTL_ROOT/top-app/cpu.uclamp.min" ]; then
+    printf '%s' "$uclamp_top_min" > "$CPUCTL_ROOT/top-app/cpu.uclamp.min" 2>/dev/null || true
+  fi
+  log_msg "INFO" "Restored stock values"
   printf '{"ok":true,"restored":true}\n'
 }
 
 cmd_safemode() {
-  action="$1"
-  if [ "$action" = "on" ]; then
+  if [ "$1" = "on" ]; then
     cmd_reset >/dev/null 2>&1 || true
     touch "$SAFE_FLAG"
-    log_msg "WARN" "Safe mode enabled"
+    log_msg "WARN" "Safe mode ON"
     printf '{"ok":true,"safemode":1}\n'
   else
     rm -f "$SAFE_FLAG"
-    log_msg "INFO" "Safe mode disabled"
+    log_msg "INFO" "Safe mode OFF"
     printf '{"ok":true,"safemode":0}\n'
   fi
 }
 
+cmd_logs() {
+  tail -n 60 "$LOG_FILE" 2>/dev/null || printf '暂无操作日志\n'
+}
+
 cmd_diag() {
-  printf '=== OP12 CPU GOVERNOR PRO DIAGNOSTIC ===\n'
-  printf 'Timestamp: %s\n' "$(date 2>/dev/null)"
-  printf 'Snapshot:\n'
-  cmd_snapshot
-  printf '\nBackup:\n'
-  cat "$BACKUP_FILE" 2>/dev/null || echo 'none'
-  printf '\nRecent Logs:\n'
-  tail -n 40 "$LOG_FILE" 2>/dev/null || echo 'none'
+  printf '=== OP12 CPU GOVERNOR PRO v2.0 DIAGNOSTIC ===\n'
+  cmd_init
+  cmd_fast_tick
+  printf '\nLogs:\n'
+  cmd_logs
 }
 
 case "${1:-}" in
-  snapshot) cmd_snapshot ;;
+  init) cmd_init ;;
+  fast_tick) cmd_fast_tick ;;
+  snapshot) cmd_init ;;
   backup) cmd_backup "${2:-0}" && printf '{"ok":true}\n' ;;
   set_cpu) apply_cpu_policy "$2" "$3" "$4" "$5" ;;
   set_gpu) cmd_set_gpu "$2" "$3" "$4" ;;
+  set_ratelimit) cmd_set_ratelimit "$2" ;;
+  set_uclamp) cmd_set_uclamp "$2" ;;
   preset) cmd_preset "$2" ;;
   reset) cmd_reset ;;
   safemode) cmd_safemode "$2" ;;
+  logs) cmd_logs ;;
   diag) cmd_diag ;;
-  *)
-    printf '{"ok":false,"error":"Usage: op12_ctl.sh {snapshot|backup|set_cpu|set_gpu|preset|reset|safemode|diag}"}\n'
-    exit 1
-    ;;
+  *) printf '{"ok":false,"error":"Unknown command"}\n'; exit 1 ;;
 esac
